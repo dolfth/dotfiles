@@ -12,6 +12,9 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 0
 fi
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Anonymous install analytics stay off host-wide: the persistent setting
+# covers every later brew run, brew bundle can hide behind its watchdog.
+command -v brew >/dev/null 2>&1 && brew analytics off >/dev/null 2>&1 || true
 files=("$REPO/Brewfile")
 h="$(host_id)"
 if [ -n "$h" ] && [ -f "$REPO/Brewfile.$h" ]; then

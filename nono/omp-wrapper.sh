@@ -20,6 +20,10 @@ export TMPDIR
 # env inherited); the default cache ~/.bun is denied, so it goes under ~/.omp.
 export BUN_INSTALL_CACHE_DIR="$HOME/.omp/cache/bun-install"
 
+# `omp update` runs brew, and a brew spawn fires its analytics beacon; never
+# send it from here.
+export HOMEBREW_NO_ANALYTICS=1
+
 # The sandbox denies ~/.config/fish, so spawned shells never run brew's
 # shellenv; carry the tool paths through env. Deduped: nono warns per entry.
 PATH="$(printf '%s' "$HOME/.local/bin:__BREW_PREFIX__/bin:__BREW_PREFIX__/sbin:$PATH" | awk -v RS=: -v ORS=: '!seen[$0]++' | sed 's/:$//')"

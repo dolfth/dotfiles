@@ -43,6 +43,9 @@ title:
   generator: tiny
 update:
   auto: false
+startup:
+  # Offline-friendly: no startup version poll of build.stencil.so; run `omp update` deliberately.
+  checkUpdate: false
 retry:
   fallbackChains:
     default:
