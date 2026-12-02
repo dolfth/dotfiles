@@ -1,39 +1,43 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # the parameters below are assigned by the sourcing job
-# Shared harness for gza's scheduled omp agent jobs (ha-monitor, ha-update,
-# nwa-health): a job sets the parameters, defines the hooks, calls agent_main.
+# Shared harness for the scheduled omp agent jobs on gza (ha-monitor,
+# ha-update, nwa-health). A job sets the parameters, defines the hooks, and
+# calls agent_main.
 #
 # Invariants:
-# - state machine: $state holds started, skipped, quiet, summary.md, result,
-#   failures and the runs/<ts>/ archives (30 days); the agent gets no write
-#   there -- it must not rewrite the result the report reads.
-# - heartbeat: one dated line per run in ~/Library/Logs/<job>.log
-#   ("%Y-%m-%d %H:%M <job> <msg>", check leg 5 parses them). Every exit
-#   archives: a preflight skip is still a run.
-# - watchdog: launchd has no timeout; a kill loop bounds the run and the
-#   killed marker keeps a timeout distinguishable from a crash.
-# - report: unsandboxed ntfy leg -- silent on a quiet success, loud once on
-#   a new failure, de-prioritized while one persists, loud again on recovery.
+# - State: $state holds started, skipped, quiet, summary.md, result,
+#   failures, and the runs/<ts>/ archives (30 days). The agent cannot write
+#   there, because it must not rewrite the result the report reads.
+# - Log line: one dated line per run in ~/Library/Logs/<job>.log
+#   ("%Y-%m-%d %H:%M <job> <msg>", and part 5 of the check task parses
+#   them). Every exit writes an archive. A preflight skip is also a run.
+# - Kill timer: launchd has no timeout. A loop stops the run at the limit,
+#   and the killed marker keeps a timeout apart from a crash.
+# - Report: the ntfy send runs unsandboxed. A clean success sends nothing,
+#   a new failure sends one high-priority message, a failure that lasts
+#   sends at low priority, and recovery sends high again.
 #
-# Parameters every job sets: job_name (agent/log/ntfy title), repo_label and
-# repo_dir (the preflight context repo), state
-# (~/.local/state/agent-jobs/<job>), work (the agent's dir), draft (the
-# final-format file the agent keeps), ntfy_file, log, model, timeout_min,
-# quiet_answer and its whitespace/asterisk-stripped form quiet_norm.
-# With defaults: stale_days=1 (the report's stale window), notes +
-# notes_limit (set when the job keeps cross-run notes; the report then
-# audits that they were rewritten), profile_base=$repo/nono/omp.json,
-# nono_mode=run (supervised: the network allow-list filters) or wrap (no
-# proxy; ssh survives -- keep it away from any job), usage_extra.
+# Parameters every job sets: job_name (title for agent, log, and ntfy),
+# repo_label and repo_dir (the repo that gives context to the preflight),
+# state (~/.local/state/agent-jobs/<job>), work (the agent's dir), draft
+# (the file where the agent keeps the result in final format), ntfy_file,
+# log, model, timeout_min, quiet_answer, and quiet_norm, its form with
+# whitespace and asterisks removed.
+# Values with defaults: stale_days=1 (the report's window for old state),
+# notes and notes_limit (a job sets these when it keeps notes across runs,
+# and the report then checks that they were rewritten),
+# profile_base=$repo/nono/omp.json, nono_mode=run (the supervised mode where
+# the network allow-list filters) or wrap (no proxy. ssh works there, so no
+# job may use it), usage_extra.
 #
-# Hooks the job defines: job_preflight (write $state/skipped and exit 0 to
-# skip), job_profile (print the generated nono profile), job_setup (job
+# Hooks a job defines: job_preflight (write $state/skipped and exit 0 to
+# skip), job_profile (print the generated nono profile), job_setup (the job
 # exports after the common PATH/TMPDIR/Bun cache), job_prompt.
 #
-# Dry-run switch: the job name uppercased with _DRYRUN appended
-# (HA_MONITOR_DRYRUN, ...).
+# Dry-run switch: an env var named after the job in upper case with _DRYRUN
+# appended (HA_MONITOR_DRYRUN, ...).
 
-agent_heartbeat() { # one dated line per run: check leg 5 parses these
+agent_heartbeat() { # One dated line per run. Part 5 of the check task parses them.
   mkdir -p "$(dirname "$log")"
   printf '%s %s %s\n' "$(date '+%Y-%m-%d %H:%M')" "$job_name" "$1" >>"$log"
   if [ "$(wc -l <"$log")" -gt 250 ]; then
@@ -41,7 +45,7 @@ agent_heartbeat() { # one dated line per run: check leg 5 parses these
   fi
 }
 
-# The archive runs on every exit, including a preflight skip.
+# The archive runs at every exit. This includes a preflight skip.
 agent_archive() {
   local rc=$?
   local run f
@@ -62,9 +66,9 @@ agent_archive() {
   fi
 }
 
-# The HA reachability preflight shared by both HA jobs: the token file and
-# one API call. The token goes to curl on a file descriptor, never in the
-# environment or argv.
+# The HA reachability preflight that both HA jobs share: the token file and
+# one API call. curl reads the token from a file descriptor. The token never
+# enters the environment or argv.
 agent_ha_preflight() {
   if [ -z "$ha_host" ]; then
     echo "no HA address at ~/.config/ha/host -- write it once: echo <lan-address> > ~/.config/ha/host (nwa's HA repo .env carries it)" \
@@ -90,9 +94,10 @@ agent_run() {
   rm -f "$state"/{skipped,quiet,summary.md,result,agent.err,killed}
   date +%s >"$state/started"
 
-  # Preflight. The repo probe separates missing from unreadable: a launchd
-  # job denied by TCC on ~/Documents sees EPERM where the terminal saw the
-  # files. Job-specific reachability and secrets are job_preflight's.
+  # Preflight. The repo probe separates a missing file from an unreadable
+  # file. A launchd job that TCC blocks on ~/Documents sees EPERM where the
+  # terminal saw the files. job_preflight handles the job-specific
+  # reachability and secrets.
   if [ ! -d "$repo_dir" ]; then
     echo "$repo_label missing at $repo_dir -- clone it or move the job's context elsewhere" \
       >"$state/skipped"
@@ -107,16 +112,16 @@ agent_run() {
   esac
   job_preflight
 
-  # The job's nono profile, generated so it cannot drift from the base it
-  # derives from, and validated before anything launches.
+  # The job's nono profile. The code builds it here, so it can never differ
+  # from the base it comes from, and it validates before anything launches.
   job_profile >"$profile_out" || exit 1
   nono profile validate "$profile_out" >/dev/null || {
     echo "the generated job profile does not validate" >"$state/skipped"; exit 1; }
 
-  # The sandboxed omp needs the same env the interactive wrappers export:
-  # the tool PATH (the profile denies the shell configs that would set it),
-  # the Bun cache under the granted ~/.omp, a granted temp dir. The job adds
-  # its own in job_setup.
+  # The sandboxed omp needs the same environment the interactive wrappers
+  # export: the tool PATH (the profile blocks the shell configs that set it),
+  # the Bun cache inside the allowed ~/.omp, and an allowed temp dir. The job
+  # adds the rest in job_setup.
   PATH="$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
   export PATH
   TMPDIR="$HOME/.cache/nono-tmp/omp"
@@ -186,8 +191,8 @@ agent_report() {
     run="failed ($(cat result 2>/dev/null || echo "no result"))"; attention=1; ran=1
   fi
 
-  # A run that keeps failing notifies loudly once, then quietly, and once
-  # more when it recovers.
+  # A run that keeps failing sends one high-priority message, then stays
+  # quiet, and sends one more high-priority message when it recovers.
   failures=$(cat failures 2>/dev/null || echo 0)
   if [ -n "$attention" ]; then
     failures=$((failures + 1)); echo "$failures" >failures
@@ -200,8 +205,8 @@ agent_report() {
 
   msg="**Run:** $run"
 
-  # Small models say they updated a file without doing it. Jobs with no
-  # notes file have nothing to audit (notes_err stays empty everywhere).
+  # Small models say they updated a file without doing it. A job with no
+  # notes file has no audit target, so notes_err stays empty there.
   if [ -n "$ran" ] && [ -n "${notes:-}" ]; then
     if [ ! "$notes" -nt started ]; then
       notes_err="not rewritten in this run"
@@ -255,8 +260,9 @@ agent_main() {
   case "${1:-run}" in
     run) agent_run ;;
     report) agent_report ;;
-    # The generated profile alone, for the eye and for drift checks -- the
-    # same jq agent_run feeds the sandbox, with no job launched.
+    # The generated profile only, for people to read and to compare with the
+    # installed one. The same jq call that agent_run gives the sandbox, and
+    # no job starts.
     profile) job_profile ;;
     *) echo "usage: mise run $job_name [run|report${usage_extra:-}]" >&2; exit 2 ;;
   esac

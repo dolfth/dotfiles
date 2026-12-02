@@ -1,6 +1,6 @@
-# The server-side backstop for check's portable legs (config gate,
-# shellcheck): the local git hooks can be skipped with --no-verify; this
-# copy cannot. Legs 3-5 are macOS state and stay local.
+# Server-side backstop for the portable legs of check, the config gate and
+# shellcheck. The local git hooks can be skipped with --no-verify. This copy
+# cannot. Legs 3 to 5 read macOS state and stay local.
 name: check
 
 on:
@@ -14,9 +14,10 @@ permissions:
 
 jobs:
   config:
-    # One arm per host module: CI has no miserc.local.toml, so MISE_ENV
-    # drives mise.mca/gza.toml through the parse gate; the base loads in
-    # every arm. mise runs at the min_version floor: CI proves the floor.
+    # One arm per host module. CI has no miserc.local.toml, so MISE_ENV
+    # drives mise.mca.toml and mise.gza.toml through the parse gate. The base
+    # loads in every arm. mise runs at the min_version floor, and CI proves
+    # the floor works.
     strategy:
       fail-fast: false
       matrix:
@@ -37,8 +38,9 @@ jobs:
           MISE_ENV: ${{ matrix.mise_env }}
         run: |
           mise trust . >/dev/null
-          # An unknown field only warns on stderr; it must stop the run,
-          # the same gate the pre-packages hook puts before the slow phases.
+          # An unknown field only warns on stderr. It must stop the run.
+          # This is the same gate the pre-packages hook puts before the slow
+          # phases.
           if ! mise env >/dev/null 2>mise-err.txt; then
             cat mise-err.txt >&2
             echo "the mise config does not parse" >&2
@@ -52,10 +54,10 @@ jobs:
           echo "config loads clean"
 
   shellcheck:
-    # The runner image ships shellcheck; the command is byte-identical to
-    # leg 2 of mise-tasks/check. -x follows `# shellcheck source=` into
-    # _defaults.sh; nono/omp-wrapper.sh joins because find refuses to
-    # take a directory's siblings.
+    # The runner image ships shellcheck. The command is identical byte for
+    # byte to leg 2 of mise-tasks/check. -x follows `# shellcheck source=`
+    # into _defaults.sh. nono/omp-wrapper.sh is named because find cannot
+    # take a directory together with its siblings.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

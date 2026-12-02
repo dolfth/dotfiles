@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# LaunchAgent self-heal. Runs after macos-launchd-agents rewrites plists:
-# bootstrap loads any not-yet-loaded job, kickstart any loaded-but-dead one
-# (no-op on a healthy agent; never kills a running server). No-op off macOS
-# and wherever the agents are not declared.
+# Self-heal for the LaunchAgents. It runs after macos-launchd-agents
+# rewrites the plists. bootstrap loads every job that is not loaded, and
+# kickstart starts every loaded job that does not run. A healthy agent sees
+# no action, and a running server is never killed. Off macOS, and wherever
+# the agents are not declared, this task makes no changes.
 
-set -uo pipefail   # no -e: one agent failing must not abort the other
+set -uo pipefail   # No -e. One failing agent must not stop the rest.
 
 gui="gui/$(id -u)"
-# A job whose binary is missing can never reach the running state and launchctl blocks
-# on its transitions. Bound each call so one broken agent cannot wedge the bootstrap;
-# without `timeout`, the call runs unbounded.
+# A job whose binary is missing can never reach the running state, and
+# launchctl waits on its state changes. Give each call a 15 second limit, so
+# one broken agent cannot stop the bootstrap. Without `timeout` the call
+# waits for ever.
 if command -v timeout >/dev/null 2>&1; then
   lc() { timeout 15 launchctl "$@"; }
 else
@@ -23,18 +25,18 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.pin-check \
              dev.mise.nwa-health dev.mise.nwa-health-report; do
   plist="${HOME}/Library/LaunchAgents/${agent}.plist"
   if [ ! -f "$plist" ]; then
-    continue   # agents not declared on this machine (the gza module owns them)
+    continue   # Not declared on this machine. The gza module declares these.
   fi
-  # A scheduled agent must always be loaded -- launchd fires the calendar
-  # time only for a loaded job -- but must never be kickstarted: a manual
-  # start outside the schedule would fake a heartbeat.
+  # A scheduled agent must always be loaded, because launchd fires the
+  # calendar time only for a loaded job. Never kickstart it: a start outside
+  # the schedule writes a false log line.
   if plutil -extract StartCalendarInterval xml1 -o - "$plist" 2>/dev/null | grep -q "<dict>"; then
     lc bootstrap "$gui" "$plist" 2>/dev/null || true
     echo "  ${agent}: scheduled; (re)loaded, not started"
     continue
   fi
-  # No RunAtLoad means on demand by design (omlx: out of the GPU pool, started by
-  # hand); self-healing it resurrects what the operator just took down.
+  # No RunAtLoad means it runs on demand by design. omlx is started by hand.
+  # Self-healing brings back what the operator stopped.
   if ! plutil -extract RunAtLoad raw "$plist" 2>/dev/null | grep -qx true; then
     echo "  ${agent}: on demand; left alone (its own task starts it)"
     continue
@@ -43,8 +45,9 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.pin-check \
   lc kickstart "$gui/$agent" 2>/dev/null || echo "  ${agent}: kickstart failed or timed out (missing binary? check the brew-bundle warnings above)" >&2
 done
 
-# The ha-monitor state tree. Its first run would create it too, but the
-# secrets are copied before that run, so the target dirs must already exist.
+# The state tree of ha-monitor. Its first run creates it too, but the
+# secrets are copied before that run. The target dirs must therefore exist
+# first.
 if [ -f "${HOME}/Library/LaunchAgents/dev.mise.ha-monitor.plist" ]; then
   mkdir -p "${HOME}/.local/state/agent-jobs/ha-monitor/work"
   echo "  ha-monitor: state tree at ~/.local/state/agent-jobs/ha-monitor"
@@ -57,9 +60,10 @@ if [ -f "${HOME}/Library/LaunchAgents/dev.mise.nwa-health.plist" ]; then
   mkdir -p "${HOME}/.local/state/agent-jobs/nwa-health"
   echo "  nwa-health: state tree at ~/.local/state/agent-jobs/nwa-health"
 fi
-# The llama-swap API key, outside the repo, seeded before any template uses
-# it (README, Desktop services). On a fresh gza the ordering can miss the first
-# apply; a second bootstrap renders it, same re-run story as the miserc seed.
+# The llama-swap API key. It sits outside the repo and gets its first value
+# before any template uses it (README, Desktop services). On a fresh gza the
+# order can miss the first apply. A second bootstrap renders the file, the
+# same re-run path as the miserc file.
 if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   if [ ! -s "${HOME}/.config/llama-swap/api_key" ]; then
     mkdir -p "${HOME}/.config/llama-swap"
@@ -68,16 +72,18 @@ if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   fi
 fi
 
-# Report without touching: a port still held by another process (an interactive `splash
-# serve` in a terminal, blocking the front door's preload) is left to its owner --
-# KeepAlive picks the agent up when that process exits.
+# Report without changing anything. If another process still holds a port,
+# leave the port to that process. An interactive `splash serve` in a
+# terminal, for example, blocks the preload on 9292. KeepAlive starts the
+# agent when that process exits.
 for pair in "omlx:8080" "llama-swap:9292"; do
   name="${pair%%:*}"
   port="${pair#*:}"
   pid=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)
   if [ -n "$pid" ] && [ -f "${HOME}/Library/LaunchAgents/dev.mise.${name}.plist" ]; then
     owner=$(ps -o comm= -p "$pid" 2>/dev/null || echo "?")
-    # `launchctl print` renders the line "pid = N": fields "pid", "=", "N".
+    # `launchctl print` renders a line "pid = N". The fields are "pid", "=",
+    # "N".
     jobpid=$(launchctl print "$gui/dev.mise.${name}" 2>/dev/null | awk '$1 == "pid" {print $3; exit}')
     if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
       echo "  ${name}: agent owns port ${port}"

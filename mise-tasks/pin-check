@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# HEAD every pinned release asset -- the omp binary, the pared tarball +
-# checksum sidecar, the LuxMini DMG -- so upstream removing or renaming one
-# is announced before it breaks a bootstrap on the one box that matters.
-# Nothing needs to watch this: the dev.mise.pin-check agent (mise.toml) runs
-# it weekly, each run appends a heartbeat line to
-# ~/Library/Logs/pin-check.log, and check leg 4 calls a stale log dead.
-# Versions come from the pin table in mise.toml [vars], the same table the
-# fetching tasks consume; a missing var fails the check -- the pin moved out
-# from under a consumer.
+# Ask every pinned release asset: the omp binary, the pared tarball with
+# its checksum file, and the LuxMini DMG. When upstream removes or renames
+# one, this task reports it before it breaks a bootstrap on the one machine
+# where that matters. No person has to watch this. The dev.mise.pin-check
+# agent (mise.toml) runs it weekly, every run appends one dated line to
+# ~/Library/Logs/pin-check.log, and part 4 of the check task treats an old
+# log as a failure. Versions come from the pin table in mise.toml [vars],
+# the same table the fetching tasks read. A missing var fails the check: a
+# pin moved out from under a consumer.
 
-set -uo pipefail   # no -e: check every pin, report all of them
+set -uo pipefail   # No -e. Check every pin and report all of them.
 
 log="$HOME/Library/Logs/pin-check.log"
 failures=()
 checked=0
 
-# The pinned versions, from the config itself. A missing var means a consumer
-# would fail too -- fail loudly, the pin went unchecked.
+# The pinned versions, from the config itself. A missing var means the
+# consumer fails too. Fail with a message: the pin went unchecked.
 mise_vars_json=$(mise vars --json)
 omp_version=$(printf '%s' "$mise_vars_json" | jq -r '.omp_version // empty')
 [ -n "$omp_version" ] || failures+=("omp: no omp_version var (mise.toml)")
@@ -27,8 +27,8 @@ pared_version=$(printf '%s' "$mise_vars_json" | jq -r '.pared_version // empty')
 luxmini_version=$(printf '%s' "$mise_vars_json" | jq -r '.luxmini_version // empty')
 [ -n "$luxmini_version" ] || failures+=("luxmini: no luxmini_version var (mise.toml)")
 
-# HEAD a pinned asset; GitHub answers 404 (redirect-followed) for removed
-# releases and assets alike.
+# Send HEAD to a pinned asset. For removed releases and removed assets
+# GitHub answers 404 after the redirect.
 probe() { # probe NAME URL
   local code
   code=$(curl -fsIL --max-time 20 -o /dev/null -w '%{http_code}' "$2" 2>/dev/null) || {
@@ -45,14 +45,15 @@ if [ -n "${pared_version:-}" ]; then
   probe "pared $pared_version" "$pared_base"
   probe "pared $pared_version sha256" "$pared_base.sha256"
 fi
-# The pinned DMG's asset: the luxmini task builds the URL from the version
-# into this exact URL shape, same as pared builds it from its version line.
+# The pinned DMG asset. The luxmini task builds the URL from the version in
+# exactly this shape, as pared builds it from its version line.
 [ -n "${luxmini_version:-}" ] && \
   probe "luxmini $luxmini_version" \
     "https://github.com/bastiencantet/luxmini-public/releases/download/v$luxmini_version/LuxMini-$luxmini_version.dmg"
 
-# One line per run, capped: the log is also the heartbeat's liveness proof,
-# so it must always exist and must never outgrow its usefulness.
+# One line per run, with a cap. The log also serves as proof that the
+# schedule still works, so it must always exist and must not grow past
+# usefulness.
 ts=$(date '+%Y-%m-%d %H:%M')
 if [ ${#failures[@]} -eq 0 ]; then
   line="$ts ok  $checked/$((checked + ${#failures[@]}))  omp $omp_version, pared $pared_version, luxmini $luxmini_version"
@@ -66,8 +67,9 @@ fi
 
 if [ ${#failures[@]} -gt 0 ]; then
   printf '  %s\n' "${failures[@]}" >&2
-  # The weekly agent runs unsandboxed in the GUI session, so the user sees
-  # this; anywhere else osascript fails quietly and the exit code speaks.
+  # The weekly agent runs in the GUI session without a sandbox, so the user
+  # sees this. Elsewhere osascript fails with no output, and the exit code
+  # speaks.
   /usr/bin/osascript -e "display notification \"${failures[0]}\" with title \"pin-check: a pinned release URL broke\" sound name \"Basso\"" 2>/dev/null || true
   echo "log: $log"
   exit 1

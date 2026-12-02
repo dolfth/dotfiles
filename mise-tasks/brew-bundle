@@ -1,36 +1,39 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# brew bundle --no-upgrade installs what is missing without touching what is
-# present (upgrades are up's job). A failed entry warns and continues so the
-# bootstrap still deploys dotfiles and agents.
+# `brew bundle --no-upgrade` installs what is missing and does not touch
+# what is present. Upgrades are the job of the `up` command. A failed entry
+# warns and continues, so the bootstrap still installs the dotfiles and
+# agents.
 set -euo pipefail
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "${BASH_SOURCE[0]}")/_path.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Anonymous install analytics stay off host-wide: the persistent setting
-# covers every later brew run, brew bundle can hide behind its watchdog.
+# Turn anonymous install analytics off host-wide. The setting stays in
+# effect for every later brew run, and brew bundle can hide behind its kill
+# timer.
 command -v brew >/dev/null 2>&1 && brew analytics off >/dev/null 2>&1 || true
 files=("$REPO/Brewfile")
 h="$(host_id)"
 if [ -n "$h" ] && [ -f "$REPO/Brewfile.$h" ]; then
   files+=("$REPO/Brewfile.$h")
 fi
-# brew bundle reads exactly one --file (a repeated flag does not accumulate
-# -- the last one wins), so the manifest is the concatenation of the files.
+# brew bundle reads exactly one --file. A repeated flag does not accumulate,
+# the last one wins, so the manifest is the concatenation of the files.
 manifest="$(mktemp)"
 trap 'rm -f "$manifest"' EXIT
 cat "${files[@]}" > "$manifest"
-# Bound the call: brew bundle can block silently on a stalled backend (a wedged
-# `mas install`); the warning path below only fires on a fast failure. The
-# watchdog uses the kill builtin only (pkill -P hangs in subshells here); a
-# stalled mas child is orphaned but harmless.
+# Set a limit on the call. brew bundle can block with no output when the
+# backend stops, for example a stuck `mas install`, and the warning path
+# below only fires on a fast failure. The kill timer uses only the kill
+# builtin, because pkill -P hangs in subshells here. A mas child that stays
+# behind loses its parent and is harmless.
 brew bundle --no-upgrade --file="$manifest" &
 bundle_pid=$!
-# exec, so the subshell IS sleep: a surviving sleep would hold the task's
-# stdout open and make any piping consumer wait the full 30 minutes.
+# exec, so the subshell is sleep itself. A sleep that survives keeps the
+# task's stdout open and makes a reading pipe wait the full 30 minutes.
 ( exec sleep 1800 ) &
 watchdog=$!
 set +e
@@ -46,8 +49,9 @@ else
   echo "If it stalled on an App Store app, sign in to the App Store (the missing ids are listed below), then re-run in a terminal:" >&2
   echo "  cat ${files[*]} > /tmp/Brewfile.all && brew bundle --no-upgrade --file=/tmp/Brewfile.all" >&2
 fi
-# mas entries fail silently when the user is not signed in or an app is missing from
-# purchase history. Diff the manifest against `mas list` so the gaps get reported.
+# mas entries fail without a message when the user is not signed in, or when
+# an app is not in the purchase history. Compare the manifest with `mas list`
+# so the report names the gaps.
 expected="$(grep -E '^mas "' "$manifest" | sed 's/^mas "\(.*\)", id: \([0-9]*\).*/\2/' | sort)"
 if [ -n "$expected" ] && command -v mas >/dev/null 2>&1; then
   installed="$(mas list 2>/dev/null | awk '{print $1}' | sort)"

@@ -1,28 +1,31 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# The repo's own self-test, wired in automatically: the pre-commit/pre-push
-# hooks refuse unchecked trees, the final hook ends every bootstrap with it.
-# Five legs:
-#   1. config gate   -- `mise env` must parse clean; a typo'd key only warns
-#                      normally, the gate turns that into a failure.
-#   2. shellcheck    -- every task script, helper and hook.
-#   3. idempotence   -- `mise dot diff` empty: a diff is drift.
-#   4. heartbeat     -- the pin-check agent loaded, its log within 8 days.
-#   5. agent jobs    -- gza: ha-monitor, ha-update and nwa-health run/report
-#                      agents loaded, heartbeats fresh (daily 2 d, weekly
-#                      8 d) -- a dead schedule cannot report its own death.
-# The omp sandbox denies the dotfile targets: leg 3 self-skips there -- run
-# this from a normal shell for it to mean anything.
+# The repo's own self-test, wired in automatically. The pre-commit and
+# pre-push hooks refuse unchecked trees, and the final hook ends every
+# bootstrap with this task. Five parts:
+#   1. Config: `mise env` must parse clean. A misspelled key normally only
+#      warns, and this part turns that into a failure.
+#   2. Shellcheck: every task script, helper, and hook.
+#   3. Idempotence: `mise dot diff` must be empty. A diff means the files
+#      have moved apart from the repo.
+#   4. Pin check: the pin-check agent is loaded, and its log is within 8 days.
+#   5. Agent jobs: on gza, the run and report agents of ha-monitor,
+#      ha-update, and nwa-health are loaded, and their recent runs are
+#      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
+#      its own stop.
+# The omp sandbox blocks the dotfile targets, so part 3 skips itself there.
+# Run this task from a normal shell for it to mean anything.
 
-set -uo pipefail   # no -e: every leg runs and reports; the exit code sums up
+set -uo pipefail   # No -e. Every part runs and reports, and the exit code adds up the failures at the end.
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"
 
 rc=0
-# The omp sandbox answers EPERM for ~/Library, and a bare test reads a denial
-# as absence -- ask ls what it saw: "visible", "absent", or "denied".
+# The omp sandbox answers EPERM for ~/Library. A plain test reads that as
+# "not there". This function asks ls what it saw: "visible", "absent", or
+# "denied".
 file_state() {
   local out
   out=$(ls -d "$1" 2>&1) && { echo visible; return; }
@@ -45,8 +48,9 @@ if ! command -v shellcheck >/dev/null 2>&1; then
   echo "  shellcheck missing -- it is in the Brewfile; mise run brew-bundle" >&2
   rc=1
 else
-  # find, not a glob: shellcheck refuses a directory argument without -r, so a plain
-  # glob hands it mise-tasks/hooks. -x follows `# shellcheck source=` into _defaults.sh.
+  # Use find, not a glob. shellcheck refuses a directory argument without -r,
+  # and a plain glob hands it mise-tasks/hooks. -x follows
+  # `# shellcheck source=` into _defaults.sh.
   if find mise-tasks -type f -print0 | xargs -0 shellcheck -x nono/omp-wrapper.sh; then
     echo "  clean: $(find mise-tasks -type f | wc -l | tr -d ' ') task scripts + wrapper + hooks"
   else
@@ -55,8 +59,8 @@ else
 fi
 
 echo "== 3. dotfiles idempotence"
-# The sandbox probe: the omp sandbox answers EPERM for the target dir; the
-# same absence looks identical to `[ -e ]`, so ask ls what it saw.
+# Sandbox probe. The omp sandbox answers EPERM for the target dir, and
+# `[ -e ]` reads that the same as absence, so ask ls what it saw.
 probe=$(ls "$HOME/.config/starship.toml" 2>&1)
 case "$probe" in
   *"Operation not permitted"*)
@@ -78,10 +82,11 @@ log="$HOME/Library/Logs/pin-check.log"
 if ! launchctl print "$agent" >/dev/null 2>&1; then
   rc=1; echo "  dev.mise.pin-check not loaded -- mise bootstrap macos launchd-agents apply" >&2
 elif [ ! -f "$log" ]; then
-  # Grace for a just-installed agent: the final hook runs check on every bootstrap and a
-  # fresh install has not reached its first calendar time yet. Past the grace: dead.
-  # The sandbox denies ~/Library/LaunchAgents; an unreadable install date is
-  # reported as such, never asserted as "never run".
+  # Grace for a newly installed agent. The final hook runs this task at every
+  # bootstrap, and a fresh install has not reached its first calendar time.
+  # Past the grace window, the schedule is broken. The sandbox blocks
+  # ~/Library/LaunchAgents. Report an unreadable install date as unreadable,
+  # and never state it as "never ran".
   plist="$HOME/Library/LaunchAgents/dev.mise.pin-check.plist"
   case "$(file_state "$plist")" in
     visible)
@@ -96,9 +101,9 @@ elif [ ! -f "$log" ]; then
       rc=1; echo "  agent loaded but the plist is absent -- $(basename "$log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
   esac
 else
-  # The newest DATE-STAMPED line, not the newest line: pin-check's summary
-  # is one dated line per run, and nothing else may pass as a heartbeat
-  # (the agent's own stdout has its own file).
+  # The newest line that carries a date, not the newest line. The pin-check
+  # summary is one dated line per run, and no other line may pass as proof
+  # of a scheduled run. The agent's stdout goes to a separate file.
   last_line=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' "$log" | tail -1)
   if [ -z "$last_line" ]; then
     rc=1; echo "  log holds no dated heartbeat line: $(tail -1 "$log")" >&2
@@ -114,13 +119,15 @@ else
 fi
 
 echo "== 5. agent jobs heartbeat (gza)"
-# The host gate is HOST, not plist readability: the sandbox denies
-# ~/Library/LaunchAgents, and a bare test would read that denial as absence.
-# launchctl and ~/Library/Logs answer even inside the sandbox, as leg 4
-# proves. ha-monitor and nwa-health fire daily (fresh <=2d), ha-update weekly (<=8d).
+# The host test uses HOST, not the readability of the plist. The sandbox
+# blocks ~/Library/LaunchAgents, and a plain test reports such a blocked
+# dir as empty.
+# launchctl and ~/Library/Logs answer even inside the sandbox, as part 4
+# shows. ha-monitor and nwa-health run daily (fresh <=2d), ha-update weekly
+# (<=8d).
 h="$(host_id)"
 if [ -z "$h" ]; then
-  echo "  HOST unset -- run through mise (the host module sets it): skipped"
+  echo "  HOST unset, run through mise (the host module sets it): skipped"
 elif [ "$h" != "gza" ]; then
   echo "  not gza (HOST=${h}): skipped"
 else
@@ -132,10 +139,11 @@ for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
     || ! launchctl print "gui/$(id -u)/dev.mise.${jm_name}-report" >/dev/null 2>&1; then
     rc=1; echo "  ${jm_name} agents not loaded -- mise bootstrap macos launchd-agents apply" >&2
   elif [ ! -f "$jm_log" ]; then
-    # The grace window is the job's own freshness bound, not a flat 2 days:
-    # ha-update's weekly clock may legitimately not have fired yet. Denial
-    # says "unverifiable here" instead of asserting: the bootstrap final-hook
-    # check (unsandboxed) is where this branch has teeth.
+    # The grace window is the freshness limit of the job itself, not a flat
+    # 2 days.
+    # ha-update's weekly clock may not have fired yet, and that is fine. A
+    # denial reports "unverifiable here" and never makes a claim. The
+    # unsandboxed check in the final hook is where this branch has force.
     case "$(file_state "$jm_plist")" in
       visible)
         if [ -n "$(find "$jm_plist" -mtime "-$((jm_max + 1))" 2>/dev/null)" ]; then

@@ -1,28 +1,31 @@
-# gza: the always-on desktop. Local-LLM pool, omp host. Select with
-# env = ["gza"].
+# gza: the always-on desktop. It runs the local model servers and hosts
+# omp. Select it with env = ["gza"].
 
 [vars]
 host = "gza"
 accent = "color_red"
 icon = "\U000F01C4"  # nf-md-desktop-mac
-# The servers are local here; the base uses the tailnet FQDN.
+# The model servers are local on this machine. The base config uses the
+# tailnet FQDN.
 omp_base = "127.0.0.1"
-# a var, not [env]: launchd templates see only the OS environment
+# A var, not [env]. launchd templates see only the OS environment.
 WIRED_LIMIT_MB = "98304"
 
 [env]
 HOST = "gza"
 KIND = "desktop"
-# Kept outside the repo, seeded by bootstrap on gza alone. The templates
-# read the file by exec(); this puts the key in every task's environment.
+# The key file sits outside the repo, and bootstrap creates it on gza only.
+# The templates read the file with exec(). This puts the key in the
+# environment of every task.
 LLAMA_SWAP_KEY = { file = "~/.config/llama-swap/api_key", default = "" }
 
-# The pool front door: always-on, owns the two splash engines as child
-# processes and swaps them per request. omlx is hand-started only -- outside
-# the pool, because llama-swap cannot stop a server it does not own.
+# The main model entry point on port 9292. It runs always. It holds the two
+# llama-swap model servers as child processes and switches them per request.
+# Start omlx by hand only. llama-swap cannot stop a server it did not start,
+# so omlx sits outside that control.
 [bootstrap.macos.launchd.agents.llama-swap]
-# Single endpoint (9292); flags, keys and preload live in the rendered
-# config. Engine logs arrive here too (logToStdout).
+# One endpoint, port 9292. Flags, keys, and preload sit in the rendered
+# config. The model server logs arrive here too (logToStdout).
 program = "{{ system_brew_prefix }}/opt/llama-swap/bin/llama-swap"
 args = ["--config", "{{ env.HOME }}/.config/llama-swap/config.yaml", "--listen", "0.0.0.0:9292"]
 run_at_load = true
@@ -33,9 +36,9 @@ environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 kickstart = true
-# reload waits for the in-flight set to drain: idle = the /api/events inflight
-# snapshot with no "requests" key (omitempty drops the empty array). Key read
-# at check time.
+# The reload waits until the running requests finish. Idle means the
+# /api/events snapshot line carries no "requests" key, because Go drops the
+# empty array. The key is read at check time.
 restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
 
 [bootstrap.macos.launchd.agents.omlx]
@@ -50,13 +53,15 @@ stdout_path = "{{ env.HOME }}/Library/Logs/omlx.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/omlx.log"
 kickstart = false
 
-# The splash engines are llama-swap's loopback children, not LaunchAgents;
-# the 9292 front door faces the tailnet and carries the API key.
+# The llama-swap model servers are loopback child processes, not
+# LaunchAgents. Only the port 9292 entry faces the tailnet, and it carries
+# the API key.
 
-# The HA health check (mise-tasks/ha-monitor): run agent, then the unsandboxed
-# report leg. Calendar clocks only -- bootstrap loads, never starts; an
-# off-schedule start would fake a heartbeat. Work dir, sandbox and secrets:
-# the task's own header.
+# The HA health check (mise-tasks/ha-monitor): the agent run, then the
+# report run without a sandbox. Calendar clocks only. bootstrap loads the
+# job and never starts it. A start outside the schedule writes a false
+# log line. The task header covers the work dir, the sandbox, and the
+# secrets.
 [bootstrap.macos.launchd.agents.ha-monitor]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "ha-monitor"]
@@ -81,9 +86,9 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-monitor-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The HA updater (mise-tasks/ha-update): ha-monitor's pattern, weekly clocks
-# (run Fri 02:33, report Fri 06:03). It mutates HA; the network allow-list is
-# the write guard.
+# The HA updater (mise-tasks/ha-update): the ha-monitor pattern, on weekly
+# clocks (run Fri 02:33, report Fri 06:03). It changes HA, so the network
+# allow-list is the guard for the writes.
 [bootstrap.macos.launchd.agents.ha-update]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "ha-update"]
@@ -108,18 +113,20 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-update-report.out.log"
 run_at_load = false
 kickstart = false
 
-# External probe of nwa over Tailscale SSH, read-only (mise-tasks/nwa-health):
-# ha-monitor's state machine; the probes are scripted ssh in the task itself,
-# the model only ever writes the report from the bundle -- no model in an
-# ssh-capable sandbox (dev-agents invariant 12 leaves no other shape).
+# The external probe of nwa over Tailscale SSH, read-only
+# (mise-tasks/nwa-health). It uses the ha-monitor state machine. The probes
+# are scripted ssh inside the task, and the model only writes the report
+# from the bundle. No model may sit in a sandbox that can use ssh, so
+# dev-agents rule 12 leaves no other shape.
 [bootstrap.macos.launchd.agents.nwa-health]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "nwa-health"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 6, minute = 13 }]
 process_type = "Background"
-# The probes ssh with the Secure Enclave handle; without the provider the
-# sk key does not resolve and every probe dies before reaching nwa.
+# The probes use the Secure Enclave handle to connect. Without the
+# provider, the sk key does not resolve, and every probe fails before it
+# reaches nwa.
 environment = { "PATH" = "{{ vars.launchd_path }}", "SSH_SK_PROVIDER" = "/usr/lib/ssh-keychain.dylib" }
 stdout_path = "{{ env.HOME }}/Library/Logs/nwa-health.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health.out.log"
@@ -138,15 +145,16 @@ stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health-report.out.log"
 run_at_load = false
 kickstart = false
 
-# the sysctl resets at boot: run_at_load re-applies, kickstart covers changes
+# sysctl resets at boot. run_at_load applies the value again, and kickstart
+# covers later changes.
 [bootstrap.macos.launchd.daemons.wired-limit]
 program = "/usr/sbin/sysctl"
 args = ["-w", "iogpu.wired_limit_mb={{ vars.WIRED_LIMIT_MB }}"]
 run_at_load = true
 kickstart = true
 
-# mise writes the differing values with one sudo pmset -a. The laptop -b/-c
-# split and autorestartatconnect cannot be expressed this way and stay in
+# mise writes the differing values with one sudo pmset -a. The laptop
+# -b/-c split and autorestartatconnect cannot be put here, so they stay in
 # system-check.
 [bootstrap.settings.macos.power]
 sleep = 0
@@ -161,7 +169,8 @@ womp = true
 tcpkeepalive = true
 
 [bootstrap.macos.defaults."com.bastiencantet.luxmini"]
-# The app's own pref; relaunching LuxMini re-shows the icon.
+# The setting the app writes itself. Restarting LuxMini shows the icon
+# again.
 "ui.hide_icon" = true
 
 [dotfiles]
@@ -169,14 +178,17 @@ tcpkeepalive = true
 "~/.omp/agent/models.yml" = { source = "omp/agent/models.yml.tera", mode = "template" }
 # llama-swap reads this path (--config), never the repo.
 "~/.config/llama-swap/config.yaml" = { source = "llama-swap/config.yaml.tera", mode = "template" }
-# Deep-merged over what omlx writes, so its auth secrets and model list survive.
+# The file is merged deep over what omlx wrote, so the auth secrets and the
+# model list survive.
 "~/.omlx/settings.json/pinned" = { source = "omlx/settings.json", merge = true, template = "tera" }
 "~/.omlx/model_settings.json/pinned" = { source = "omlx/model_settings.json", merge = true, template = "tera" }
 "~/.omlx/model_profiles.json/pinned" = { source = "omlx/model_profiles.json", merge = true, template = "tera" }
-# omlx holds its auth-key file 0600; keep that even if it is recreated.
+# omlx keeps the auth key file at 0600. Keep that mode even when the file
+# is made again.
 "~/.omlx/settings.json" = { permissions = "0600" }
 
 "~/.pi/agent/settings.json/pinned" = { source = "pi/agent/settings.json", merge = true }
-# A copy: herdr rewrites its own config (reset-keys, first-run wizard).
+# A copy. herdr writes its config file again by itself (reset-keys, the
+# first-run setup).
 "~/.config/herdr/config.toml" = { source = "herdr/config.toml", mode = "copy" }
 

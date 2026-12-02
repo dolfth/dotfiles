@@ -1,5 +1,5 @@
-# Software both Macs share, applied by the brew-bundle task; it installs
-# what is missing, `up` does the upgrading.
+# Software both Macs share. The brew-bundle task applies this file and
+# installs what is missing, `up` does the upgrading.
 
 tap "can1357/homebrew-tap", trusted: true
 tap "chamburr/tap", trusted: true
@@ -19,10 +19,11 @@ brew "mas"
 brew "mise"
 brew "mole"
 brew "mosh"
-# Checks this repo's own scripts; the check task runs it.
+# shellcheck. The check task uses it on this repo's own scripts.
 brew "shellcheck"
 brew "starship"
-# Runs as the dev.mise.syncthing launchd agent, not `brew services`.
+# syncthing runs as the dev.mise.syncthing launchd agent, not through
+# `brew services`.
 brew "syncthing"
 brew "smarzban/tap/tsk"
 brew "uv"
@@ -41,8 +42,8 @@ cask "handy"
 cask "iina"
 cask "imageoptim"
 cask "linearmouse"
-# First run installs a system extension that needs a terminal and approval
-# in Privacy & Security.
+# The first run installs a system extension. That needs a terminal, and an
+# approval in Privacy & Security.
 cask "lulu"
 cask "monitorcontrol"
 cask "notunes"
@@ -54,7 +55,7 @@ cask "utm"
 cask "vscodium"
 cask "whatcable"
 
-# The name is just a label, the id: is what brew-bundle accepts.
+# The name is only a label. The id: is what brew-bundle works from.
 mas "Discrete", id: 6746067740
 mas "Keynote", id: 361285480
 mas "Numbers", id: 361304891

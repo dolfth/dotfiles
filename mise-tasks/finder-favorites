@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Finder sidebar Favorites := exactly the visible $HOME directories, sorted --
-# declarative like the Dock rule; hand-pinned tiles go. Finder stores them as
-# an LSSharedFileList sfl4 archive, so the write goes through that
-# deprecated-but-alive API; launchservicesd refreshes Finder without a
-# restart. Re-runs are no-ops: bookmarks resolve with the SDK's two safe
-# flags only -- a full resolve can block on a stale network item -- and an
-# unresolvable item is stale by definition, so it is removed. A 90 s watchdog
-# bounds even a wedged call. Cosmetic: any failure warns and exits 0.
+# The Finder sidebar Favorites become exactly the visible $HOME
+# directories, in sorted order. This is declarative, in the shape of the
+# Dock rules, and hand-pinned tiles go. Finder stores the list as an
+# LSSharedFileList sfl4 archive, so the write goes through that deprecated
+# but still living API.
+# launchservicesd refreshes Finder without a restart. Re-runs change
+# nothing: bookmarks resolve with the SDK's two safe flags only, because a
+# full resolve can block on a stale network item. An item that does not
+# resolve is stale by definition and is removed. A 90 second timer bounds
+# even a wedged call. This is cosmetic: every failure only warns and exits
+# 0.
 
-set -uo pipefail   # no -e: the swift guard below reports and passes
+set -uo pipefail   # No -e. The swift block below reports failures and lets the run pass.
 
-# macOS 27 SDK signatures: Insert(list, afterItem, displayName?, iconRef?, url,
-# properties?, moreToFollow?), Move(list, item, afterItem), Remove(list, item). The old
-# Top/Bottom/Last anchor constants no longer exist as symbols, so anchor to a real item.
+# macOS 27 SDK signatures: Insert(list, afterItem, displayName?, iconRef?,
+# url, properties?, moreToFollow?), Move(list, item, afterItem),
+# Remove(list, item). The old Top/Bottom/Last anchor constants no longer
+# exist as symbols, so anchor to a real item.
 timeout 90 swift -suppress-warnings - <<'EOF' || echo "  favorites: LSSharedFileList failed (headless session? or 90s watchdog); rerun at the keyboard"
 import Foundation
 import CoreServices
@@ -35,9 +39,10 @@ func snapshot() -> [LSSharedFileListItem] {
     return (LSSharedFileListCopySnapshot(list, &token)?.takeRetainedValue()
         as? [LSSharedFileListItem]) ?? []
 }
-// Safe resolution: never connects/mounts/prompt, so it cannot block on a
-// stale volume or network item. An item that fails it is stale here by
-// definition (every declared dir is local and present), so nil -> remove.
+// Safe resolution: never connects, mounts, or prompts, so it cannot block
+// on a stale volume or network item. Every declared dir is local and
+// present, so an item that fails this is stale by definition, and nil means
+// remove.
 let safeFlags = UInt32(kLSSharedFileListNoUserInteraction |
                        kLSSharedFileListDoNotMountVolumes)
 func safeURL(_ item: LSSharedFileListItem) -> URL? {
@@ -49,13 +54,13 @@ func safeURL(_ item: LSSharedFileListItem) -> URL? {
 var items = snapshot()
 if items.isEmpty {
     // insertItemURL's afterItem is non-optional and the sentinel anchors
-    // are gone; a real macOS install always ships four default favorites,
+    // are gone. A real macOS install always ships four default favorites,
     // so refusing beats guessing an anchor.
     print("  favorites: list is empty; refusing (no insert anchor without items)")
     exit(0)
 }
 
-// Insert the missing declared dirs first: the list can never be emptied
+// Insert the missing declared dirs first. The list can never be emptied
 // before the insert pass, so a sidebar with zero declared dirs still works.
 let pinned = Set(items.compactMap(safeURL).map(\.path))
 for dir in declared where !pinned.contains(dir.0) {
@@ -65,10 +70,10 @@ for dir in declared where !pinned.contains(dir.0) {
         exit(1)
     }
     print("  favorites: + \(dir.1)")
-    items = snapshot()   // appended items land last; keep the anchor fresh
+    items = snapshot()   // Appended items land last, so keep the anchor fresh.
 }
 
-// Remove everything not declared -- stale bookmarks included.
+// Remove everything not declared, stale bookmarks included.
 for item in items {
     if let url = safeURL(item), declaredPaths.contains(url.path) { continue }
     let label = safeURL(item)?.lastPathComponent
@@ -77,7 +82,8 @@ for item in items {
     print("  favorites: - \(label)")
 }
 
-// Sort pass on stored lastPathComponent; names resolved once up front.
+// Sort pass on the stored lastPathComponent values. Names resolve once up
+// front.
 items = snapshot()
 let sorted = items.sorted {
     (safeURL($0)?.lastPathComponent ?? "").localizedCaseInsensitiveCompare(

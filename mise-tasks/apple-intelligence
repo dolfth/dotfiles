@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin || test $(uname -m) != arm64 || test $(sw_vers -productVersion | cut -d. -f1) -lt 27"
-# Apple Intelligence removal via pared (https://github.com/4evy/pared): every
-# feature off, the managed profile that blocks re-downloads (the ceiling
-# without supervised MDM), the downloaded models removed. SIP stays on.
-# No-op off Apple silicon macOS 27+.
+# Remove Apple Intelligence with pared (https://github.com/4evy/pared).
+# Every feature goes off, the managed profile blocks re-downloads (without
+# it, blocking needs supervised MDM), and the downloaded models go. SIP
+# stays on. Off Apple silicon or below macOS 27 this task makes no changes.
 
-set -uo pipefail   # no -e: one step failing must not abort the rest
+set -uo pipefail   # No -e. One failing step must not stop the rest.
 
 ##### 1. The pinned release binary ###########################################
 #
-# No brew formula (the tap's is a source build wanting full Xcode) and no
-# mise backend: the release lives under ~/.local/share/pared, called by
-# absolute path, never on PATH. Bump vars.pared_version (mise.toml); a
-# missing var stops the task.
+# No brew formula exists (the tap's formula builds from source and needs
+# full Xcode) and no mise backend exists. The release sits under
+# ~/.local/share/pared, is called by absolute path, and is never on PATH. To
+# change the version, edit vars.pared_version (mise.toml). A missing var
+# stops the task.
 
 ver=$(mise vars --json | jq -r '.pared_version // empty')
 [ -n "$ver" ] || { echo "apple-intelligence: vars.pared_version not set (mise.toml)" >&2; exit 1; }
@@ -54,9 +55,9 @@ fi
 
 ##### 2. The policy: every feature off #######################################
 #
-# A sandboxed domain that cannot be written without FDA fails the command,
-# not the run: later steps do not depend on those writes, and the next
-# FDA-carrying bootstrap re-applies them.
+# A sandboxed domain that cannot be written without Full Disk Access fails
+# the command, not the run. Later steps do not depend on those writes, and
+# the next bootstrap with Full Disk Access re-applies them.
 
 if "$pared" disable all; then
   echo "  policy: every feature disabled (Siri included)"
@@ -66,10 +67,11 @@ fi
 
 ##### 3. The profile (the one manual step) ###################################
 #
-# `pared profile open` stages the .mobileconfig and opens System Settings; the
-# click is the human's. /Library/Managed
-# Preferences/com.apple.MobileAsset.plist is the marker: absent means no
-# profile, so it opens again. An installed profile is never replaced here.
+# `pared profile open` stages the .mobileconfig and opens System Settings.
+# The person at the machine does the click.
+# /Library/Managed Preferences/com.apple.MobileAsset.plist is the marker:
+# absent means no profile, so the step opens again. Never replace an
+# installed profile here.
 
 if [ -f "/Library/Managed Preferences/com.apple.MobileAsset.plist" ]; then
   echo "  profile installed (the download blocks are in place)"
@@ -88,9 +90,10 @@ fi
 
 ##### 4. Model cleanup #######################################################
 #
-# Removal is daemon-driven and always runs (the profile blocks re-downloads);
-# the folder check needs FDA, so without it the result is reported
-# unverified. Warnings only: never fails the bootstrap.
+# Removal works through the daemon and always runs. The profile blocks
+# re-downloads. The folder check needs Full Disk Access, so without it the
+# result is reported unverified. Warnings only: this never stops the
+# bootstrap.
 
 fda=1
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then

@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-#MISE the gate: this tree must pass `mise run check` before it can be
-# committed. core.hooksPath is set by the pre-packages hook (per-checkout),
-# so adopting the repo adopts the gate; --no-verify skips, and pre-push then
-# catches the tree before it leaves the machine.
+#MISE The gate. This tree must pass `mise run check` before it can be
+#MISE committed. The pre-packages hook sets core.hooksPath per checkout, so
+#MISE adopting the repo adopts the gate. Commits made with --no-verify skip
+#MISE it, and pre-push catches the tree before it leaves the machine.
 set -uo pipefail
 
 gitdir=$(git rev-parse --git-dir)
 marker="$gitdir/mise-check-pass"
-tree=$(git write-tree)   # the index the commit will capture
+tree=$(git write-tree)   # The index the commit will capture.
 
-# An identical tree that already passed needs no re-check (commit then
-# immediately amend/re-commit is the common loop).
+# An identical tree that already passed needs no re-check. Committing and
+# then immediately amending or re-committing is the common loop.
 if [ -f "$marker" ] && grep -qx "$tree" "$marker"; then
   exit 0
 fi
 
 if mise run check; then
-  # the trailing true: a first run's tail of the not-yet-existing marker
-  # would otherwise fail the group and skip the mv
+  # The trailing true. On a first run, tail of the not-yet-existing marker
+  # fails the group and skips the mv.
   { printf '%s\n' "$tree"; tail -n 9 "$marker" 2>/dev/null; true; } >"$marker.tmp" && mv "$marker.tmp" "$marker"
   exit 0
 fi
-echo "pre-commit: mise run check failed -- fix it, or commit --no-verify (pre-push will re-check)" >&2
+echo "pre-commit: mise run check failed. Fix it, or commit with --no-verify. pre-push will re-check." >&2
 exit 1

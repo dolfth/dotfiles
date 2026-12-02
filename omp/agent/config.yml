@@ -10,7 +10,8 @@ task:
   maxRecursionDepth: 0
   maxConcurrency: 4
   isolation:
-    # Parallel agents get APFS-cloned worktrees; patches merge back on success.
+    # Parallel agents get APFS-cloned worktrees. On success the patches
+    # merge back.
     enabled: true
 compaction:
   asyncEnabled: true
@@ -44,7 +45,8 @@ title:
 update:
   auto: false
 startup:
-  # Offline-friendly: no startup version poll of build.stencil.so; run `omp update` deliberately.
+  # No startup version poll of build.stencil.so. `omp update` is a command
+  # you run on purpose.
   checkUpdate: false
 retry:
   fallbackChains:

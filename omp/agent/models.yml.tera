@@ -1,13 +1,13 @@
-# omp's model catalog, rendered whole on every bootstrap: a model added or
-# changed through an omp UI is a local change, the next bootstrap resets it
-# -- edit this source. The catalog is gza-only (omp lives there alone);
-# baseUrl renders from vars.omp_base.
+# omp's model catalog, rendered whole on every bootstrap. A model added or
+# changed through an omp UI is a local change only, and the next bootstrap
+# resets it, so edit this source. The catalog is gza-only, omp lives there
+# alone. baseUrl renders from vars.omp_base.
 #
-# One provider, one endpoint: llama-swap on gza:9292 fronts the GPU pool,
-# single-tenant. A pick that is not loaded stops the running engine and
-# loads the picked model before its request answers -- that pick pays the
-# load once. apiKey is the pool key, read by exec(). omlx is out of the
-# pool: installed, no provider here.
+# One provider, one endpoint. llama-swap on gza:9292 fronts the GPU pool and
+# runs one model at a time. A pick that is not loaded stops the running
+# engine and loads the picked model before its request answers, so the first
+# request to that model pays the load. apiKey is the pool key, read by
+# exec(). omlx is out of the catalog: installed, no provider entry here.
 ---
 providers:
   splash:

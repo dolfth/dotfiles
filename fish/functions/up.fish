@@ -1,4 +1,4 @@
-function up --description 'Upgrade macOS software: CLT, brew (the Brewfiles), App Store, mise tools'
+function up --description 'Upgrade macOS software: Command Line Tools, brew (the Brewfiles), App Store, mise tools'
     # macOS never installs Command Line Tools updates by itself, and brew
     # refuses to build from source with outdated ones.
     for label in (softwareupdate -l 2>/dev/null | string match -r '(?<=Label: )Command Line Tools.*')
@@ -7,10 +7,11 @@ function up --description 'Upgrade macOS software: CLT, brew (the Brewfiles), Ap
 
     set -l brew_prefix (brew --prefix 2>/dev/null)
 
-    # The dev.mise.* agents keep their old keg loaded until restart: record
-    # each keg's target (the "/" sentinel keeps absent kegs index-aligned) and
-    # kickstart the ones that moved. splash has no agent of its own -- a moved
-    # splash keg restarts llama-swap, which reloads its engines on demand.
+    # The dev.mise.* agents keep their old keg loaded until restart. Record
+    # each keg's target, the "/" sentinel keeps absent kegs index-aligned,
+    # and kickstart the ones that moved. splash has no agent of its own. A
+    # moved splash keg restarts llama-swap, and llama-swap reloads its
+    # engines on demand.
     set -l servers omlx splash llama-swap syncthing
     set -l agents omlx llama-swap llama-swap syncthing
     set -l kegs_before
@@ -41,10 +42,11 @@ function up --description 'Upgrade macOS software: CLT, brew (the Brewfiles), Ap
         end
     end
 
-    # mise owns the declared tool versions; no-op where modules declare none.
+    # mise owns the declared tool versions. Where modules declare none,
+    # `mise upgrade` has nothing to do.
     mise upgrade
 
-    # Only reinstalls when the pin moved ahead of the Sparkle-updated app;
-    # no-op off gza.
+    # Only reinstalls when the pin moved ahead of the Sparkle-updated app.
+    # Off gza the task reports and does nothing.
     mise run luxmini
 end

@@ -1,4 +1,4 @@
-# mca: the laptop. Select with env = ["mca"].
+# The mca laptop. Selected by env = ["mca"].
 
 [vars]
 host = "mca"

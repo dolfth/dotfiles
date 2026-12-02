@@ -1,6 +1,6 @@
 # Managed by mise.
 #
-# The starship prompt and the per-host icons are Nerd Font private-use
-# codepoints, so the terminal must use a patched font (the
-# font-jetbrains-mono-nerd-font cask in the Brewfile).
+# The starship prompt and the per-host icons use codepoints from the Nerd
+# Font private use area, so the terminal needs a patched font. The Brewfile
+# installs the cask font-jetbrains-mono-nerd-font.
 font-family = "JetBrainsMono Nerd Font"

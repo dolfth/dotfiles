@@ -1,13 +1,14 @@
-# The whole shared config, always loaded: the macOS layer plus fallback
-# vars. Per-host modules (mise.<env>.toml) are selected in the
-# machine-local, uncommitted miserc.local.toml. See README.md.
+# The whole shared config, and mise always loads it. It holds the macOS
+# layer and the fallback vars. miserc.local.toml selects the per-host
+# modules (mise.<env>.toml). That file is machine-local and not committed.
+# See README.md.
 
-# Upgrade mise on every host before raising this: mise below the floor
-# refuses every command.
+# Upgrade mise on every host before you raise this number. A mise older
+# than this number refuses every command.
 min_version = "2026.12.0"
 
 [env]
-# Reaches every activated shell; zshenv covers the plain `$SHELL -c` zsh.
+# This reaches every activated shell. zshenv covers the plain `$SHELL -c` zsh.
 EDITOR = "hx"
 VISUAL = "hx"
 
@@ -17,42 +18,42 @@ host = "localhost"
 accent = "color_blue"
 icon = "\U000F033D"   # nf-md-linux
 
-# Hosts are reachable as <host>.<tailnet>.
+# You can address every host as <host>.<tailnet>.
 tailnet = "foxhound-insen.ts.net"
 
-# The host that runs the pool overrides with 127.0.0.1. MagicDNS resolves
-# the FQDN, never the bare hostname.
+# The model-server host overrides this value with 127.0.0.1. MagicDNS
+# resolves the FQDN, and never the bare hostname.
 omp_base = "gza.foxhound-insen.ts.net"
 
-# Git signature verification keys, rendered into allowed_signers: every
-# host verifies every other's commits, nwa's key included. The Mac entries
-# are Secure Enclave sk-ecdsa keys since the 2026-11 rotation. This is NOT
-# the dolfth.keys account list anymore: nwa's key was demoted to a
-# read-only deploy key on the repos it pulls and left the account.
-# Login is the narrower login_keys, not this list.
+# The keys that verify git signatures. The allowed_signers template renders
+# this list. Every host verifies the commits of every other host, and the
+# list includes the nwa key. Since the 2026-11 rotation, the two Mac entries
+# are Secure Enclave sk-ecdsa keys. This list is not the dolfth.keys account
+# list. The nwa key is now a read-only deploy key on the repos it pulls, and
+# nwa left that account. Login uses login_keys, the narrower list.
 ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza
 """
 
-# Which keys may log in on the Macs: the two Mac keys only, rendered to
-# ~/.ssh/authorized_keys by ssh/authorized_keys.tera -- both Secure Enclave
-# sk-ecdsa keys since the 2026-11 rotation. nwa's key stays
-# out: nwa is a leaf. It accepts the Mac keys, its own key opens nothing
-# that trusts it, so owning nwa owns only nwa. A rotated Mac key goes
-# into both vars.
+# The keys allowed to log in on the Macs: the two Mac keys only. The
+# ssh/authorized_keys.tera template renders them into ~/.ssh/authorized_keys.
+# Both are Secure Enclave sk-ecdsa keys since the 2026-11 rotation. The list
+# excludes the nwa key, because nwa is a leaf. nwa accepts the Mac keys, and
+# no host trusts the nwa key. Control of nwa therefore brings control of no
+# other machine. Put a rotated Mac key into both vars.
 login_keys = """
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza
 """
 
-# A launchd job inherits exactly this PATH and nothing else.
+# A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-# The pinned GitHub releases the fetching tasks install; pin-check HEADs
-# them weekly. A bump is one edit here; a missing var fails the consumer
-# instead of falling back to a stale default.
+# The pinned GitHub releases that the fetching tasks install. The pin-check
+# task asks the release URLs once a week. Changing a pin is one edit here. A
+# missing var stops the task, and never falls back to an old default.
 pared_version = "2.2.0"
 omp_version = "19.2.1"
 omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d"  # omp-darwin-arm64
@@ -62,16 +63,16 @@ luxmini_sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d35
 [dotfiles]
 "~/.config/git/config" = "git/config"
 "~/.config/git/allowed_signers" = { source = "git/allowed_signers.tera", mode = "template" }
-# ~/.gitconfig would override ~/.config/git/config.
+# ~/.gitconfig overrides ~/.config/git/config, so this entry keeps it away.
 "~/.gitconfig" = { mode = "absent" }
 
-# A copy, not a symlink: mise's managed activation block cannot be
-# edited through a symlink into the tracked file.
+# A copy, not a symlink. mise writes its managed activation block into the
+# file, and a symlink sends that edit into the tracked file.
 "~/.config/fish/config.fish" = { source = "fish/config.fish", mode = "copy" }
-# The mise activation block, owned and written by mise (a dotfiles edit,
-# so `mise dot diff` stays clean): activation in interactive shells,
-# shims elsewhere. The file's static PATH lines precede it, so `mise`
-# resolves when the block runs.
+# The mise activation block. mise writes it as a dotfiles edit, so
+# `mise dot diff` stays clean. Interactive shells get full activation, other
+# shells get the shims. The static PATH lines of the file come first, so the
+# block finds `mise`.
 "~/.config/fish/config.fish/activate" = { block = """
 if status is-interactive
     mise activate fish | source
@@ -95,41 +96,43 @@ end
 "~/Library/Application Support/com.pais.handy/settings_store.json" = { source = "handy/settings_store.json" }
 
 [settings]
-# Tasks from an untrusted config are refused and trust is per-machine;
-# this entry travels with the checkout.
+# mise refuses tasks from an untrusted config, and trust is per machine.
+# This entry travels with the checkout.
 trusted_config_paths = ["~/.config/mise"]
 
 # Keep each task's last full output for `mise tasks log NAME`.
 task.logs = true
 
 [bootstrap.macos]
-# Fresh machines: install the Command Line Tools before system packages
-# when missing, via softwareupdate as root. No GUI dialog, so a bootstrap
-# over SSH completes; `mise bootstrap macos command-line-tools apply`
-# does the same on its own.
+# On a fresh machine, mise installs the missing Command Line Tools before
+# the system packages. softwareupdate runs as root, so no GUI dialog opens,
+# and a bootstrap over SSH completes. `mise bootstrap macos
+# command-line-tools apply` does the same job alone.
 command_line_tools = true
 
-# `mise bootstrap firewall`. state+stealth are the SSH-safe pair; block_all
-# or allow_signed=false would cut SSH -- mise refuses them over an SSH session.
+# Keys of `mise bootstrap firewall`. state and stealth_mode together keep
+# SSH working. block_all or allow_signed=false cuts SSH, so mise refuses
+# them over an SSH session.
 [bootstrap.macos.firewall]
 state = "enabled"
 stealth_mode = true
 
 [bootstrap.hooks]
-# Both hooks run mise through mise-tasks/_path.sh: a non-login ssh session
-# has only system dirs on PATH. The tasks themselves no-op off macOS.
+# Both hooks run mise through mise-tasks/_path.sh, because a non-login ssh
+# session has only system dirs on PATH. Off macOS the tasks make no changes.
 
 [bootstrap.hooks.pre-packages]
 description = "Write or heal the miserc (fresh Mac), gate the config parse, take the defaults snapshot, bundle the Brewfiles, and install LuxMini (gza)"
-# Seed the miserc, then gate: a typo'd key only warns, so the slow phases
-# must not start until the config parses clean.
+# Write the miserc first, then check the config. A misspelled key only
+# warns, so the slow phases must not start until the config parses clean.
 run = """
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || repo=$PWD
 . "$repo/mise-tasks/_path.sh"
 resolve_mise
-# Per-checkout git state, so the bootstrap points it at the versioned gate.
+# Per-checkout git state, so the bootstrap uses the versioned hooks from
+# mise-tasks/hooks.
 git -C "$repo" config core.hooksPath mise-tasks/hooks 2>/dev/null || true
-# Fresh checkout: select the module matching this hostname.
+# Fresh checkout: select the module that matches this hostname.
 if [ "$(uname -s)" = "Darwin" ]; then
   if [ ! -f "$repo/miserc.local.toml" ]; then
     h=$(scutil --get LocalHostName 2>/dev/null | tr '[:upper:]' '[:lower:]')
@@ -142,9 +145,9 @@ if [ "$(uname -s)" = "Darwin" ]; then
     } > "$repo/miserc.local.toml"
     mods=""
     for f in "$repo"/mise.*.toml; do [ -e "$f" ] || continue; n=${f##*/mise.}; mods="$mods ${n%.toml}"; done
-    echo "Wrote $repo/miserc.local.toml with env = [$sel] -- re-run 'mise bootstrap' to load it. If this box is a named machine, pick its module -- available: ${mods# }"
+    echo "Wrote $repo/miserc.local.toml with env = [$sel]. Re-run 'mise bootstrap' to load it. If this machine is a named one, pick its module. Available: ${mods# }"
   elif grep -q '"mac"' "$repo/miserc.local.toml"; then
-    # Heal the pre-merge selection that still names the retired mac module.
+    # Repair an old selection that names the retired mac module.
     hosts=$(sed -nE '/^env = /s/^env = .//p' "$repo/miserc.local.toml" | sed -E 's/].*//; s/"mac", ?//g; s/, ?"mac"//g; s/"mac"//g')
     {
       echo '# Per-machine environment selection: which mise.<env>.toml modules to load.'
@@ -154,7 +157,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     echo "Updated $repo/miserc.local.toml: the mac module now lives in mise.toml -- re-run 'mise bootstrap' to load the selection."
   fi
 fi
-# Config gate: the warning above is otherwise ignored by mise.
+# Config check: mise ignores the warning above by itself.
 tmp=$(mktemp)
 if ! mise env >/dev/null 2>"$tmp"; then
   cat "$tmp" >&2; rm -f "$tmp"
@@ -167,7 +170,7 @@ if grep -qE 'unknown field|did you mean' "$tmp"; then
   exit 1
 fi
 rm -f "$tmp"
-# brew cannot carry the app; the task warns instead of failing.
+# brew cannot install the app. The task warns instead of failing.
 mise run defaults-snapshot && mise run brew-bundle && mise run luxmini
 """
 
@@ -177,11 +180,11 @@ run = """
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || repo=$PWD
 . "$repo/mise-tasks/_path.sh"
 resolve_mise
-# check last: its dot-diff leg asserts this run converged.
+# check runs last. Its file-diff test proves this run converged.
 mise run herdr-plugins && mise run vscode-extensions && mise run dev-agents && mise run system-check && mise run apple-intelligence && mise run finder-favorites && mise run check
 """
 
-# Background sync, both Macs. launchd, not [bootstrap.services]: 2026.10.15
+# Background sync on both Macs. launchd carries it, because mise 2026.10.15
 # renders no user-service values.
 [bootstrap.macos.launchd.agents.syncthing]
 program = "{{ system_brew_prefix }}/opt/syncthing/bin/syncthing"
@@ -193,12 +196,12 @@ stdout_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 kickstart = true
 
-# Tailscale autostart, both Macs. The macsys app opens its own login
-# item only from the menu; its CLI has no flag for it. launchd opens
-# the app at login instead and the app reconnects the VPN itself.
-# -g: no window grab at login. open exits once the app is up, so the
-# job ends immediately; kickstart makes every bootstrap ensure the
-# app runs. Tailscale SSH and the nwa legs ride on it.
+# Tailscale autostart on both Macs. The macsys app creates its login item
+# only from the menu, and its CLI has no flag for it. launchd opens the app
+# at login, and the app reconnects the VPN by itself. -g keeps the window
+# back at login. open exits when the app runs, so the job ends at once.
+# kickstart makes every bootstrap start the app. Tailscale SSH and the nwa
+# work depend on it.
 [bootstrap.macos.launchd.agents.tailscale]
 program = "/usr/bin/open"
 args = ["-g", "-a", "Tailscale"]
@@ -208,9 +211,10 @@ stdout_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 kickstart = true
 
-# Weekly pin heartbeat; calendar-only, so no login or bootstrap starts it
-# off-schedule. check reads the log's age. The cwd must be the repo or mise
-# finds no tasks; stdout goes to its own file, out of check's summary.
+# The weekly pin check, on the calendar only. No login or bootstrap starts
+# it off-schedule. check reads the age of its log. The cwd must be the repo,
+# or mise finds no tasks. stdout goes to a separate file, out of the check
+# summary.
 [bootstrap.macos.launchd.agents.pin-check]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "pin-check"]
@@ -225,12 +229,13 @@ kickstart = false
 
 ##### macOS defaults #####
 #
-# Rewritten every bootstrap: a hand-flipped setting goes back; deleting a
-# line stops setting it without restoring the old value. FDA-gated domains
-# (Mail, TextEdit, Displays, Safari) are system-check's.
+# Every bootstrap rewrites these settings. A setting changed by hand goes
+# back to the value here. Deleting a line stops setting the key, and does
+# not restore the old value. The system-check task handles the domains that
+# need full disk access (Mail, TextEdit, Displays, Safari).
 
-# The empty list removes every app tile mise recognises; folder tiles in
-# persistent-others are outside its reach (system-check keeps Downloads).
+# The empty list removes every app tile mise knows. mise cannot reach the
+# folder tiles in persistent-others, and system-check keeps Downloads.
 [bootstrap.macos.dock]
 apps = []
 
@@ -252,13 +257,13 @@ apps = []
 "wvous-bl-corner" = 4
 
 [bootstrap.macos.defaults."com.apple.spaces"]
-# One Space spans all displays; works better with AeroSpace.
+# One Space covers all displays. This works better with AeroSpace.
 "spans-displays" = true
 
 [bootstrap.macos.defaults."com.apple.WindowManager"]
 # Click wallpaper shows the Desktop only in Stage Manager.
 "EnableStandardClickToShowDesktop" = 0
-# No built-in tiling; AeroSpace manages windows.
+# No built-in tiling. AeroSpace manages the windows.
 "EnableTilingByEdgeDrag" = false
 "EnableTopTilingByEdgeDrag" = false
 "EnableTilingOptionAccelerator" = false
@@ -275,7 +280,7 @@ apps = []
 "FXEnableExtensionChangeWarning" = false
 # Search: SCcf = current folder, SCsp = previous, SCev = this Mac
 "FXDefaultSearchScope" = "SCcf"
-# PfHm = Home; system-check sets the path with $USER.
+# PfHm = Home. system-check sets the path with $USER.
 "NewWindowTarget" = "PfHm"
 "QuitMenuItem" = true
 "FXRemoveOldTrashItems" = true
@@ -318,19 +323,21 @@ apps = []
 "AppleICUForce24HourTime" = true
 "WebKitDeveloperExtras" = true
 # AppleInterfaceStyle (manual light/dark) conflicts with the automatic
-# switch; a delete has no declarative form, so the system-check task does it.
+# switch. This file cannot delete a setting, so the system-check task does
+# it.
 
 [bootstrap.macos.defaults."com.apple.LaunchServices"]
-# No quarantine dialog; Gatekeeper still blocks unsigned apps.
+# No quarantine dialog. Gatekeeper keeps blocking unsigned apps.
 "LSQuarantine" = false
 
 [bootstrap.macos.defaults."com.apple.print.PrintingPrefs"]
 "Quit When Finished" = true
 
-# com.apple.universalaccess is not declared: TCC protects it, an
-# unprivileged write commits nothing and mise aborts on that domain.
+# The config does not declare com.apple.universalaccess. TCC protects that
+# domain. A write without full rights saves no data, and mise stops with an
+# error on that domain.
 [bootstrap.macos.defaults."com.apple.HIToolbox"]
-# Fn/Globe alone: 0 = nothing, 1 = input source, 2 = emoji, 3 = dictation
+# Fn/Globe alone: 0 = no action, 1 = input source, 2 = emoji, 3 = dictation
 "AppleFnUsageType" = 2
 
 [bootstrap.macos.defaults."com.apple.driver.AppleBluetoothMultitouch.trackpad"]
@@ -352,7 +359,7 @@ apps = []
 "ShowDate" = 1
 
 [bootstrap.macos.defaults."com.apple.ActivityMonitor"]
-# Sort by the Memory column (real memory); the stock default is CPU.
+# Sort by the Memory column, the memory in use. The Apple default is CPU.
 "SortColumn" = "ResidentSize"
 
 [bootstrap.macos.defaults."com.apple.ImageCapture"]
@@ -364,13 +371,13 @@ apps = []
 [bootstrap.macos.defaults."com.apple.commerce"]
 "AutoUpdate" = false
 
-# The key noTunes itself writes; the app keeps working without the icon.
-# LuxMini's counterpart lives in mise.gza.toml.
+# The key noTunes writes itself. The app works without the icon. The LuxMini
+# match for this key is in mise.gza.toml.
 [bootstrap.macos.defaults."digital.twisted.noTunes"]
 "hideIcon" = true
 
-# Safari's search engine is per device -- never iCloud-synced -- and macOS
-# 14+ resolves it from this system-scoped key.
+# Safari keeps the search engine per device, and iCloud never syncs it.
+# macOS 14+ reads the choice from this system-scoped key.
 [[bootstrap.macos.defaults_entries]]
 domain = "NSGlobalDomain"
 key = "NSPreferredWebServices"
@@ -378,9 +385,9 @@ path = ["NSWebServicesProviderWebSearch"]
 value = { "NSDefaultDisplayName" = "DuckDuckGo", "NSProviderIdentifier" = "com.duckduckgo" }
 
 [bootstrap.remote]
-# Inventory for `mise bootstrap remote` (README, Fleet sync). Any machine
-# can orchestrate. Run with --adopt and --update, so a host behind main
-# cannot re-apply a stale commit.
+# The host list for `mise bootstrap remote` (README, Fleet sync). Any
+# machine can start the run. Run with --adopt and --update, so a host behind
+# main cannot write an old commit back over the files.
 
 [bootstrap.remote.hosts.mca]
 host = "mca.foxhound-insen.ts.net"

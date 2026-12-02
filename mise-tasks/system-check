@@ -2,10 +2,10 @@
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
 # Runs from the bootstrap final hook. The user-level parts apply without
-# sudo; the system part is TTY-gated so an unattended bootstrap skips it
-# instead of hanging on a password prompt.
+# sudo. The system part needs a TTY, so an unattended bootstrap skips it
+# instead of waiting at a password prompt.
 
-set -uo pipefail   # no -e before sudo: some commands fail naturally (defaults, killall)
+set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defaults, killall).
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"
@@ -13,7 +13,8 @@ set -uo pipefail   # no -e before sudo: some commands fail naturally (defaults, 
 ##### Sandboxed app defaults (need Full Disk Access) ##########################
 #
 # Sandboxed apps (Mail, TextEdit, Displays, Safari) keep their domain in a
-# container only FDA can write; reading the TCC db needs the same, hence the probe.
+# container that only Full Disk Access can write. Reading the TCC db needs
+# the same right, so the line below tests the right first.
 fda=1
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
   fda=
@@ -21,15 +22,15 @@ if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&
 fi
 
 if [ -n "$fda" ]; then
-  # Mail: attachments as icons; no reply/send animations
+  # Mail: attachments show as icons. No reply or send animations.
   defaults write com.apple.mail DisableInlineAttachmentViewing -bool true
   defaults write com.apple.mail DisableReplyAnimations -bool true
   defaults write com.apple.mail DisableSendAnimations -bool true
-  # Copy just the address, not "Name <addr>"
+  # Copy the address only, not "Name <addr>".
   defaults write com.apple.mail AddressesIncludeNameOnPasteboard -bool false
-  # Cmd+Enter sends (@ = Cmd, \U21a9 = return); dict-add keeps the other keys
+  # Cmd+Enter sends. @ = Cmd, \U21a9 = return. dict-add keeps the other keys.
   defaults write com.apple.mail NSUserKeyEquivalents -dict-add "Send" "@\U21a9"
-  # Drafts threaded, newest first
+  # Drafts group as threads, newest first.
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "DisplayInThreadedMode" -string "yes"
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortedDescending" -string "yes"
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortOrder" -string "received-date"
@@ -39,22 +40,23 @@ if [ -n "$fda" ]; then
   defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
   # Displays: show the display list in Displays settings
   defaults write com.apple.Displays-Settings.extension showListByDefault -int 2
-  # Safari: its engine id is container-scoped, so it cannot be declared like
-  # the system preference in mise.toml. A failing defaults domain aborts
-  # the whole bootstrap, which is why it sits behind the FDA guard.
+  # Safari: the engine id sits in the container, so this id cannot be
+  # declared in mise.toml the way the system preference is. A failed write
+  # to a defaults domain stops the whole bootstrap, so this write sits
+  # behind the Full Disk Access test.
   defaults write com.apple.Safari DefaultBrowserSearchProviderIdentifier -string com.duckduckgo
 fi
 
-# Finder: new windows open Home. $USER interpolates here, not in declarative
-# defaults.
+# Finder: new windows open Home. $USER expands here, and it cannot expand
+# in the declarative defaults.
 defaults write com.apple.finder NewWindowTargetPath -string "file:///$USER/"
 
-# Dock: the Downloads tile. Folder tiles live in persistent-others, which mise's
-# dock.apps never touches, and a tile needs $HOME plus binary data. It must be
-# a directory-tile with an unscoped `book` bookmark; anything else renders "?".
-# The exact bytes come from no public creation option, so this compares shape,
-# not bytes: an existing directory-tile is left alone. The Dock dies only if
-# something was written.
+# Dock: the Downloads tile. Folder tiles sit in persistent-others, and
+# mise's dock.apps never touches that key. A tile needs $HOME plus binary
+# data. The tile must be a directory-tile with an unscoped `book` bookmark,
+# or the Dock shows "?". No public tool makes these exact bytes, so this
+# code compares shape, not bytes, and leaves an existing directory-tile
+# alone. Restart the Dock only after a write.
 dock_rc=0
 timeout 90 swift -suppress-warnings - <<'EOF' || dock_rc=$?
 import Foundation
@@ -72,14 +74,14 @@ func isOurs(_ t: Any) -> Bool { tileURL(t)?.path == dl.path }
 let others = (CFPreferencesCopyAppValue(key, dock) as? [Any]) ?? []
 if let ours = others.first(where: isOurs),
    (ours as? [String: Any])?["tile-type"] as? String == "directory-tile" {
-    exit(0)   // a Dock-made tile (dragged or healed earlier): hands off
+    exit(0)   // A tile the Dock made (dragged or written before). Leave it alone.
 }
 guard let bm = try? dl.bookmarkData(options: [.withoutImplicitSecurityScope])
 else {
     print("  Dock: no bookmark for \(dl.path); Downloads tile left as it was")
     exit(1)
 }
-// microsecond ticks since 1970 -- the unit the Dock's own tile stores
+// Microseconds since 1970. The Dock stores this unit in its tiles.
 func macEpoch(_ u: URL) -> Int64 {
     let d = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?
         .contentModificationDate ?? Date(timeIntervalSince1970: 0)
@@ -111,13 +113,14 @@ if [ "$dock_rc" = 13 ]; then
   killall Dock >/dev/null 2>&1 || echo "  Dock: restart failed; the tile appears when the Dock next starts"
 fi
 
-# Menu bar: the Bluetooth item -- an int in the per-host controlcenter domain
-# (2 = shown), read by the snapshot's -currentHost export. Volume stays manual:
-# its state lives in per-machine NSKeyedArchiver blobs keyed by UUID.
+# Menu bar: the Bluetooth item. It is an int in the per-host controlcenter
+# domain, and 2 means shown. The snapshot reads the same value with
+# -currentHost. Leave Volume manual. Its state sits in per-machine
+# NSKeyedArchiver blobs, keyed by UUID.
 defaults -currentHost write com.apple.controlcenter Bluetooth -int 2
 
-# Manual light or dark mode conflicts with the automatic switch (declarative
-# in mise.toml); `defaults delete` exits 1 when the key is already gone.
+# Manual light or dark mode conflicts with the automatic switch, which
+# mise.toml declares. `defaults delete` exits 1 when the key is already gone.
 if defaults read NSGlobalDomain AppleInterfaceStyle >/dev/null 2>&1; then
   defaults delete NSGlobalDomain AppleInterfaceStyle
 fi
@@ -126,14 +129,15 @@ chflags nohidden "${HOME}/Library" 2>/dev/null || true
 
 ##### UI restart (only when a domain they read changed) ######################
 #
-# Killing Dock and WindowManager rebuilds Spaces and makes AeroSpace re-tile,
-# so only when what the bootstrap just wrote changed what the UI reads.
+# Killing Dock and WindowManager rebuilds Spaces and makes AeroSpace place
+# the windows again. Restart them only when the bootstrap changed a setting
+# the UI reads.
 # shellcheck source=mise-tasks/_defaults.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_defaults.sh"
 
 before_file="${TMPDIR:-/tmp}/mise-defaults-snapshot"
 if [ -f "$before_file" ] && [ "$(snap | shasum | awk '{print $1}')" != "$(cat "$before_file" 2>/dev/null)" ]; then
-  # Flush cfprefsd and reload settings, so most apply without a logout.
+  # Restart cfprefsd and reload settings, so most apply without a logout.
   killall cfprefsd 2>/dev/null || true
   /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
   # Most settings are read only at launch.
@@ -144,15 +148,16 @@ fi
 
 ##### LinearMouse login item (the one non-scriptable UI step) #################
 #
-# "Start at Login" lives in the private login-items (BTM) store, written only by
-# the app's own toggle -- not linearmouse.json, not defaults. The item survives
-# reboots and reinstalls, so this only reminds: app present, item missing.
+# "Start at Login" sits in the private login-items (BTM) store. Only the
+# switch inside the app writes it, not linearmouse.json and not defaults.
+# The item survives reboots and reinstalls, so this part only prints a
+# reminder: app present, item missing.
 if [ "$(uname -s)" = "Darwin" ] && [ -d /Applications/LinearMouse.app ] \
   && ! sfltool dumpbtm 2>/dev/null | grep -q "com.lujjjh.LinearMouse"; then
   echo "  LinearMouse is not set to start at login: open it and tick 'Start at Login'"
 fi
 
-##### Sudo part (TTY-gated) ###################################################
+##### Sudo part (needs a TTY) #################################################
 
 if [ ! -t 0 ]; then
   echo "==> Skipping system settings (no TTY; run 'mise run system-check' in a terminal)"
@@ -161,12 +166,12 @@ fi
 
 echo "==> System settings (sudo required)"
 sudo -v || { echo "No sudo; skipping."; exit 0; }
-set -eo pipefail   # after sudo succeeds: abort on real failures
+set -eo pipefail   # After sudo succeeds: stop on real failures.
 
 ##### Touch ID for sudo #######################################################
 #
-# Enable the line Apple ships in sudo_local.template; write it directly if
-# a future macOS has no template.
+# Enable the line Apple ships in sudo_local.template. If a future macOS has
+# no template, write the line directly.
 
 if [ ! -f /etc/pam.d/sudo_local ]; then
   if [ -f /etc/pam.d/sudo_local.template ]; then
@@ -181,14 +186,16 @@ fi
 
 ##### Firewall ################################################################
 #
-# Declared in mise.toml [bootstrap.macos.firewall]; mise converges it.
+# mise.toml declares this under [bootstrap.macos.firewall], and mise brings
+# the firewall to that state.
 
 ##### MagicDNS in /etc/resolv.conf ############################################
 #
-# Programs that read the file (bun, Go without cgo) never see the Tailscale
-# supplemental resolver; declaring it survives clients that stop rewriting it.
-# The search domain is the machine's tailnet name -- read from the resolver
-# Tailscale installed, never from a committed literal.
+# Programs that read this file (bun, Go without cgo) never see the Tailscale
+# resolver. Writing the resolver into the file keeps them working when other
+# clients stop rewriting it. The search domain is the machine's tailnet
+# name. The code reads it from the resolver Tailscale installed, and never
+# from a committed literal.
 tailnet="$(tailnet_domain)"
 if [ -z "$tailnet" ]; then
   echo "  resolv.conf: no tailnet domain from scutil --dns (Tailscale not logged in?); skipped"
@@ -203,14 +210,15 @@ fi
 
 ##### Power management ########################################################
 #
-# The pmset -a profile is declared (gza: mise.gza.toml). What is left here is
-# what pmset -a cannot express. By the host module's KIND (laptop | desktop);
-# unknown hosts get the laptop profile.
+# mise declares the pmset -a profile (gza: mise.gza.toml). Only what pmset
+# -a cannot express stays here. The host module's KIND picks the profile:
+# laptop or desktop. An unknown host gets the laptop profile.
 
 case "${KIND:-laptop}" in
   desktop)
-    # "Start up when power is connected" (macOS 26.5+, recent Macs only, pmset
-    # the only scripted way); unsupported hosts reject the key, so warn.
+    # "Start up when power is connected" (macOS 26.5+, recent Macs only).
+    # pmset is the only scripted way. Unsupported hosts reject the key, so
+    # warn.
     if ! sudo pmset autorestartatconnect 1; then
       echo "  'Start up when power is connected' unavailable here (needs Mac mini 2024+ / Mac Studio 2025+ / iMac 2024+ on macOS 26.5+): set it in System Settings > Energy"
     fi
@@ -221,10 +229,12 @@ case "${KIND:-laptop}" in
     sudo pmset -c sleep 10 displaysleep 10 disksleep 10 powernap 0
     ;;
 esac
-# Lock on wake: pmset has no such setting; the stock default already asks.
+# Lock on wake: pmset has no such setting. The Apple default already asks
+# for the password.
 
 ##### Hostname ################################################################
-# All names set to HOST (the module var), else the current hostname.
+# Set all names to HOST (the module var). Without HOST, use the current
+# hostname.
 H="${HOST:-$(scutil --get ComputerName)}"
 sudo scutil --set ComputerName "$H"
 sudo scutil --set HostName "$H"
@@ -234,10 +244,10 @@ sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.serve
 
 ##### Software Update #########################################################
 #
-# Check, never download or install unasked. Security stays automatic:
-# ConfigDataInstall (XProtect, Gatekeeper) and CriticalUpdateInstall (Rapid
-# Response) need no consent; point releases count as macOS updates, so the
-# install switch stays off.
+# Check for updates, and never download or install unasked. Security updates
+# stay automatic. ConfigDataInstall (XProtect, Gatekeeper) and
+# CriticalUpdateInstall (Rapid Response) need no consent. Apple counts point
+# releases as macOS updates, so the install switch stays off.
 sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
 sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload -bool false
 sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
@@ -248,14 +258,16 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
 
   ##### GPU wired memory ######################################################
   #
-  # Declared in the gza module [bootstrap.macos.launchd.daemons.wired-limit];
-  # value from WIRED_LIMIT_MB.
+  # The gza module declares this under
+  # [bootstrap.macos.launchd.daemons.wired-limit], with the value from
+  # WIRED_LIMIT_MB.
 
   ##### Screen Sharing ########################################################
   #
-  # bootout first: bootstrap no-ops on a loaded job, so a job a macOS update left
-  # disabled would never clear and every connection dies as "not permitted". If a
-  # client is still denied, toggle Screen Sharing once in System Settings.
+  # Run bootout first. bootstrap skips a loaded job, so a job that a macOS
+  # update left disabled stays disabled, and every connection then fails as
+  # "not permitted". If a client is still denied after this, turn Screen
+  # Sharing off and on once in System Settings.
   sudo launchctl bootout system/com.apple.screensharing 2>/dev/null || true
   sudo launchctl enable system/com.apple.screensharing >/dev/null || true
   sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null || true
@@ -263,9 +275,10 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
 
   ##### Remote Login (SSH) ####################################################
   #
-  # Password auth stays on for the pre-unlock sshd: on macOS 26+ ssh with the
-  # account password unlocks FileVault after a power cut (man
-  # apple_ssh_and_filevault). launchctl because `systemsetup` needs FDA.
+  # Password auth stays on for the pre-unlock sshd. On macOS 26+, ssh with
+  # the account password unlocks FileVault after a power cut (man
+  # apple_ssh_and_filevault). Use launchctl, because `systemsetup` needs
+  # Full Disk Access.
   sudo launchctl enable system/com.openssh.sshd >/dev/null || true
   sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || true
 
@@ -273,8 +286,8 @@ fi
 
 ##### FileVault ################################################################
 #
-# Not automatable: `fdesetup enable` handles the recovery key interactively,
-# and the key must not go to stdout.
+# Not automatable. `fdesetup enable` asks for the recovery key
+# interactively, and that key must never print to stdout.
 
 if ! fdesetup status | grep -q "FileVault is On"; then
   echo "  FileVault is OFF. Enable it: System Settings > Privacy & Security"
@@ -282,13 +295,13 @@ fi
 
 ##### Manual checklist ########################################################
 #
-# Not scriptable (the TCC database is SIP-protected):
+# Not scriptable, because SIP protects the TCC database:
 #   - Full Disk Access for the terminal (~/Library/Mail, /dev)
 #   - Accessibility for window managers and hotkey tools
 #   - Screen Recording for capture tools
 #   - iCloud sign-in and services
 #
-# Plus LinearMouse "Start at Login" -- see the check above for why only the
-# app's own UI toggle can set it.
+# LinearMouse "Start at Login" sits here too. Only the switch inside the app
+# can set it, as the check above explains.
 
 echo "==> System settings applied."

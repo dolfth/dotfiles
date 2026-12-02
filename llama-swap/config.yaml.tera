@@ -1,14 +1,14 @@
-# gza's GPU-pool front door, rendered whole by every bootstrap to
-# ~/.config/llama-swap/config.yaml -- UI-side additions are transient, edit
-# this source. One model at a time (llama-swap's router); the 96 GiB wired
-# fuse refuses nothing below it, so two resident servers would OOM-crash
-# each other's Metal clients.
+# The main model entry point for the GPU on gza. Every bootstrap renders
+# this file whole to ~/.config/llama-swap/config.yaml. Additions made from
+# the UI do not last, so edit this source. llama-swap runs one model at a
+# time. The 96 GiB memory ceiling rejects no request below it, so two
+# resident servers run each other's Metal clients out of memory.
 #
-# This listener is what faces the tailnet, guarded by the API key that exec()
-# reads from ~/.config/llama-swap/api_key at render time; a missing key
-# renders empty and llama-swap refuses to load, loudly. The engines bind
-# loopback only.
-healthCheckTimeout: 600 # the 111 GB flash-next load outlives the 120 s default
+# This listener faces the tailnet. The API key guards it, and exec() reads
+# the key from ~/.config/llama-swap/api_key at render time. A missing key
+# renders empty, and llama-swap then fails to load with a clear error. The
+# model servers bind loopback only.
+healthCheckTimeout: 600 # the 111 GB flash-next load takes longer than the 120 s default
 logLevel: info
 logTimeFormat: rfc3339
 
@@ -16,32 +16,38 @@ apiKeys:
   - '{{ exec(command="cat $HOME/.config/llama-swap/api_key 2>/dev/null || true") }}'
 
 models:
-  # Keys are the IDs clients request; they match splash's own model names, so the
-  # picker ID, splash's --model and v1/models all agree.
+  # The keys are the IDs clients request. They match the model names of
+  # splash itself, so the picker ID, splash's --model, and v1/models all
+  # agree.
 
   "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL":
-    # Dynamic 3.0 quant (17.9 GB) with the mmproj projector for vision;
-    # --max-memory 30G caps the Metal plan (weights + ~128K KV).
+    # Dynamic 3.0 quantization (17.9 GB) plus the mmproj projector for
+    # vision. --max-memory 30G sets the ceiling of the Metal plan (weights
+    # plus about 128K KV).
     name: "Qwen3.8 27B (Splash)"
     cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL --port 8000 --host 127.0.0.1 --max-memory 30G --idle-release 3m
     proxy: http://127.0.0.1:8000
 
   "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL":
-    # Flash-Next: 125B MoE (6B active) plus a 51B PLE table, 111 GB image.
-    # The flags are the contract, each measured:
-    #   --max-memory 86G  expert store plus KV inside the fuse, ~6 GiB left
-    #     for the GUI's Metal clients (90G only doubles the KV pool; 50G
-    #     starved 23% of the expert slots to ~25 tok/s)
-    #   --idle-release 15m  3m released and restored 19x in a day of agent work
-    #   --max-cache-disk 64G  auto's 32 GiB quota hit 100% with 357 GB free
-    #   --thinking-token-budget 8192  one request wrote 26,856 thinking tokens
+    # Flash-Next: 125B MoE (6B active) plus a 51B PLE table, image size
+    # 111 GB. Every flag is a decision made from measured numbers:
+    #   --max-memory 86G keeps the expert store and KV under the memory
+    #     ceiling. About 6 GiB stay for the GUI's Metal clients. 90G only
+    #     doubles the KV pool. At 50G, 23% of the expert slots wait, and the
+    #     speed falls to about 25 tok/s.
+    #   --idle-release 15m. At 3m, one day of agent work released and
+    #     restored the model 19 times.
+    #   --max-cache-disk 64G. auto used a 32 GiB quota and hit 100% while
+    #     the disk had 357 GB free.
+    #   --thinking-token-budget 8192. One request wrote 26,856 thinking
+    #     tokens.
     name: "Qwen3.8 Flash-Next (Splash)"
     cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL --port 8100 --host 127.0.0.1 --max-memory 86G --idle-release 15m --max-cache-disk 64G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8100
 
 hooks:
   on_startup:
-    # The pool's default owner, preloaded: the ambient jobs start
-    # without paying a load.
+    # The default model for the background jobs, preloaded. Scheduled jobs
+    # then start without paying for a load.
     preload:
       - "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Saves a hash of the defaults domains the UI reads, taken BEFORE bootstrap
-# writes the declarative defaults. system-check (final hook) compares against
-# it: re-writing a value leaves the export unchanged, so a match means the
-# Dock/Finder/... restart can be skipped.
+# Save a hash of the defaults domains the UI reads, taken before bootstrap
+# writes the declarative defaults. The final system-check hook compares the
+# stored hash with the current one. Re-writing a value leaves the export
+# unchanged, so a match means the restart of Dock, Finder and the rest can
+# be skipped.
 set -euo pipefail
 
 # shellcheck source=mise-tasks/_defaults.sh

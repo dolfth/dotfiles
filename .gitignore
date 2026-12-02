@@ -1,15 +1,16 @@
-# Per-machine config: which environment modules to load (see the README).
+# Per-machine config. Holds which environment modules to load, see README.
 miserc.local.toml
 # mise's own runtime state.
 *.log
 mise.lock
-# omp's config lock: the deployed config is a symlink into the repo, so omp
-# realpaths it and drops its 0-byte flock sentinel here. Inert once omp
-# exits; reappears on every run.
+# omp's config lock. The deployed config is a symlink into the repo, so omp
+# resolves it to the real path and leaves its 0-byte flock sentinel file
+# there. omp leaves it inert when it exits, and every run brings it back.
 omp/agent/*.lock
-# omp's session lock for an in-memory db: the `<dbPath>.ses` sidecar derives
-# from SQLite's `:memory:` name without special-casing it, so it lands in the
-# cwd. Rewritten on every interactive run.
+# omp's session lock for the in-memory database. The `<dbPath>.ses` sidecar
+# name derives from SQLite's `:memory:` name with no special case for it, so
+# the file lands in the current directory. Every interactive run rewrites
+# it.
 :memory:.ses
-# Finder's per-directory metadata; rewritten on every window visit.
+# Finder's per-directory metadata. Rewritten on every window visit.
 .DS_Store

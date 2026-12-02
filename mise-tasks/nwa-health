@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# The external probe of nwa (brief: agent-jobs/nwa-health.md): scripted ssh
-# probes run by this task, unsandboxed; a supervised offline writer turns
-# the bundle into notes and a report; an unsandboxed leg reports over ntfy.
+# The external probe for nwa (brief: agent-jobs/nwa-health.md). This task
+# runs plain ssh probes without a sandbox. A supervised offline writer
+# turns the bundle into notes and a report. A step without a sandbox sends
+# the report over ntfy.
 #
 #   mise run nwa-health            probe + writer  (agent: dev.mise.nwa-health)
 #   mise run nwa-health report     the ntfy report (agent: dev.mise.nwa-health-report)
 #   mise run nwa-health seed       copy health-notes.md from nwa
-#   mise run nwa-health profile    the generated job profile, for the eye
+#   mise run nwa-health profile    print the generated job profile
 #
-# Harness: mise-tasks/_agent-job.sh. No model ever sits in an ssh-capable
-# sandbox: the probes are plain ssh from this script (nwa output is untrusted
-# input and must not meet a sandbox that holds ssh), and the writer runs the
-# ha-monitor shape -- supervised `nono run`, ssh denied by the daily profile
-# (dev-agents invariant 11), the network allow-list empty, so the model host
-# (loopback) is all it can reach. The writer's files: the flake repo READ,
-# notes, draft and the probe bundle; notes and draft must stay gitignored on
-# the repo root. The probes ride preflight: all-dead is a skip with a reason.
-# A stuck Tailscale approval shows up there, not as a hanging agent: BatchMode
-# plus the keepalive pair drops a held connection in about 60 s per probe.
-# Preflight also requires nwa:22 to answer -- a down box is a skip with a
-# reason, not a run full of timeouts. Run 06:13, report 12:03, timeout 60.
+# Harness: mise-tasks/_agent-job.sh. No model ever sits in a sandbox that
+# can use ssh. The probes are plain ssh from this script, because nwa's
+# output is untrusted input and must not meet a sandbox that holds ssh. The
+# writer works the way ha-monitor does: supervised `nono run`, ssh blocked
+# by the daily profile (dev-agents rule 11), an empty network allow-list,
+# and the model host on loopback as the only reachable address. The writer's
+# files: the flake repo read-only, notes, draft, and the probe bundle. Keep
+# notes and draft gitignored at the repo root. The probes ride inside the
+# preflight. All probes failing is a skip with a reason. A stuck Tailscale
+# approval shows up there, not as a hung agent: BatchMode and the two
+# keepalive settings drop a held connection after about 60 s per probe. The
+# preflight also requires nwa:22 to answer. A host that is down is a skip
+# with a reason, not a run full of timeouts. Run 06:13, report 12:03,
+# timeout 60.
 #
-# The first real run needs the notes: `mise run nwa-health seed`, or every
-# open problem reads as new.
+# The first real run needs the notes. Run `mise run nwa-health seed`, or
+# every open problem reads as new.
 
 set -uo pipefail
 
@@ -45,16 +48,18 @@ draft="$work/report-draft.md"
 probes="$state/probes.md"
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/nwa-health.log"
-# The tailnet domain is machine state, not repo content: read it from the
-# resolver Tailscale installs. Empty until Tailscale is logged in; the
-# preflight below skips with a hint then. NWA_HOST: the brief's ssh command.
+# The tailnet domain is machine state, not repo content. Read it from the
+# resolver Tailscale installs. It is empty until Tailscale is logged in, and
+# the preflight below then skips with a hint. NWA_HOST: the ssh target the
+# brief names.
 tailnet="$(tailnet_domain)"
 nwa_host="nwa.${tailnet}"
 export NWA_HOST="$nwa_host"
 nwa_known_hosts="$HOME/.omp/profiles/nwa/known_hosts"
-# The splash-fn model, pinned like ha-monitor. Single-tenant behind llama-swap:
-# another client's pick can evict the engine; the job's next request swaps it
-# back and pays the load once.
+# The splash-fn model, pinned to the version ha-monitor uses. One client
+# uses the llama-swap server at a time, and another client's choice can push
+# out this model. The job's next request loads it back, and that load costs
+# once.
 model="splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"
 timeout_min=60
 notes_limit=6000
@@ -69,10 +74,11 @@ nwa_ssh() {
       "$nwa_host" "$@"
 }
 
-# One probe: header, output capped at N bytes, or a PROBE FAILED line with
-# the ssh exit code and the start of stderr. The writer treats PROBE FAILED
-# as an unavailable probe. Commands are single statements or `;` chains,
-# never remote pipes: the ssh exit code is the failure signal.
+# One probe: a header, up to N bytes of output, or a PROBE FAILED line that
+# carries the ssh exit code and the start of stderr. The writer reads PROBE
+# FAILED as "this probe could not run". A command is one statement or
+# several joined with `;`, and never a remote pipe, because the ssh exit
+# code is the failure signal.
 probe() { # title command [bytes]
   local title=$1 cmd=$2 bytes=${3:-12000} out
   printf '## %s\n\n' "$title" >>"$probes.part"
@@ -94,19 +100,19 @@ job_preflight() {
       >"$state/skipped"
     exit 0
   fi
-  # Liveness doubles as the auth probe: BatchMode fails fast on a key the
-  # tailnet no longer accepts; a server-side approval hold dies on the
-  # keepalive pair. Either way the job skips with the reason, and no model
-  # ever starts.
+  # The liveness probe is also the auth probe. BatchMode fails fast on a key
+  # the tailnet no longer accepts, and a server-side approval hold drops out
+  # through the two keepalive settings. Either way the job skips with the
+  # reason, and no model starts.
   if ! nwa_ssh uptime >/dev/null 2>&1; then
     echo "ssh probe to $nwa_host failed -- stuck Tailscale approval, or the key is no longer accepted" \
       >"$state/skipped"
     exit 0
   fi
 
-  # The bundle. Fixed probe set, the same every run; the interpretation is
-  # the model's job. Journal and snapshots keep the newest material; budgets
-  # bound the file to about 100 KB.
+  # The bundle. The probe set is fixed and the same on every run. Reading
+  # the material is the model's job. The journal and snapshot probes keep the
+  # newest data, and the byte caps hold the file near 100 KB.
   : >"$probes.part"
   printf '# nwa probe bundle\n\ngenerated %s by %s on gza, window 24 h\n' \
     "$(date '+%F %H:%M %Z')" "$job_name" >>"$probes.part"
@@ -125,10 +131,11 @@ job_preflight() {
   mv "$probes.part" "$probes"
 }
 
-# The ha-monitor shape, and this is the security boundary: the base is the
-# daily profile, so /usr/bin/ssh stays DENIED -- the writer reads nwa's
-# output but can never carry it onward. Supervised run filters the network;
-# the allow-list is empty, so beyond the loopback model host nothing answers.
+# The ha-monitor shape. This is the security boundary. The base is the daily
+# profile, so /usr/bin/ssh stays DENIED. The writer reads nwa's output but
+# can never carry it onward. Supervised run filters the network, and the
+# allow-list is empty, so no address answers except the model host on
+# loopback.
 job_profile() {
   jq \
     --arg name "omp-job-nwa-health" \
@@ -146,7 +153,7 @@ job_profile() {
   ' "$repo/nono/omp.json"
 }
 
-##### seed -- copy the notes over from nwa ####################################
+##### seed: copy the notes from nwa ###########################################
 
 seed() {
   if [ ! -d "$nix_repo" ]; then

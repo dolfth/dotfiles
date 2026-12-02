@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# A diffable manifest of app state on this Mac: what lives in ~/Library that
-# the repo does not own, annotated by who does. It answers "what has not
-# transferred between the Macs yet". Run on both hosts (a terminal -- the
-# sandbox denies the app-support trees) and diff the comment-stripped files:
+# A manifest of the app state on this Mac, for diffing. It lists what is in
+# ~/Library and not in the repo, and it labels who has it. It answers: what
+# has not moved between the two Macs yet? Run it in a terminal on both
+# hosts. The omp sandbox blocks the app-support trees. Then diff the files
+# with the comments removed:
 #   diff <(grep -v '^#' inventory-gza.txt) <(grep -v '^#' inventory-mca.txt)
-# A '?' row on one host only is the backlog. Accounts diff separately;
-# credentials stay in the keychain, the manifest only says WHICH.
-# Annotation, first match wins: repo | brew:<tok> | sync | ?.
-# The saved file holds only stable fields so hosts diff cleanly; sizes go to
-# stdout only (--quick skips the du pass). Apple-owned entries are filtered.
+# A '?' row on one host alone is open work. Diff the accounts on their own.
+# The credentials stay in the keychain, and the manifest names only the
+# account.
+# Label, first match wins: repo | brew:<tok> | sync | ?.
+# The saved file holds only fields that do not change, so the hosts diff
+# cleanly. Sizes go to stdout only, and --quick skips the du pass. Entries
+# that belong to Apple are filtered out.
 set -euo pipefail
 shopt -s nullglob
 
@@ -22,8 +25,8 @@ LIB="$HOME/Library"
 
 lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# The omp sandbox probe (the check task's idiom): a partial manifest would poison
-# every diff, so refuse instead of writing one.
+# The omp sandbox probe, the same idiom as in the check task. A partial
+# manifest corrupts every diff, so the task stops instead of writing one.
 probe=$(ls "$LIB/Application Support" 2>&1) || true
 case "$probe" in
   *"Operation not permitted"*)
@@ -31,7 +34,8 @@ case "$probe" in
     exit 1
     ;;
 esac
-# The FDA probe (system-check's): without it the account db may read empty.
+# The Full Disk Access probe, the same as in system-check. Without it, the
+# account db can read empty.
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
   echo "NOTE: no Full Disk Access on this shell; the account section may be blind." >&2
 fi
@@ -51,13 +55,13 @@ mise dot ls --json 2>/dev/null | jq -r '.files[].target' | sed "s|^~|$HOME|" > "
 # shellcheck source=mise-tasks/_defaults.sh
 source "$REPO/mise-tasks/_defaults.sh"
 for d in "${_UI_DOMAINS[@]}"; do printf '%s\n' "$d"; done >> "$tmp/repo-domains"
-# brew: installed casks -> bundle id (plutil reads Info.plist; `defaults` wants a
-# context plain shells lack) and app name.
+# brew: installed cask -> bundle id and app name. plutil reads Info.plist.
+# `defaults` needs a context that a plain shell does not have.
 brew info --cask --installed --json=v2 2>/dev/null \
   | jq -r '.casks[] | .token as $t | (.artifacts[]? | objects | select(has("app")) | .app[]? | [$t, .] | @tsv)' \
   > "$tmp/cask-apps" || true
-# Tokens the info JSON skipped (pkg-style casks) or went stale on: the per-cask
-# file list names the installed .app directly.
+# Tokens that the info JSON skipped (pkg-style casks) or that changed: the
+# per-cask file list names the installed .app directly.
 cut -f1 "$tmp/cask-apps" | LC_ALL=C sort -u > "$tmp/have"
 brew list --cask 2>/dev/null | LC_ALL=C sort > "$tmp/toks" || true
 while IFS= read -r t; do
@@ -66,7 +70,8 @@ while IFS= read -r t; do
   [ -n "$app" ] && printf '%s\t%s\n' "$t" "${app#/Applications/}" >> "$tmp/cask-apps"
 done < <(LC_ALL=C comm -23 "$tmp/toks" "$tmp/have")
 while IFS=$'\t' read -r token app; do
-  # The info JSON's path can go stale; the bare app name is the second candidate.
+  # The path in the info JSON can be old. The bare app name is the second
+  # candidate.
   p=""
   for c in "/Applications/$app" "$HOME/Applications/$app" \
            "/Applications/${app##*/}" "$HOME/Applications/${app##*/}"; do
@@ -78,7 +83,7 @@ while IFS=$'\t' read -r token app; do
   a=${app%.app}; a=${a##*/}
   printf '%s\t%s\n' "$(lc "$a")" "$token" >> "$tmp/brew-name"
 done < "$tmp/cask-apps"
-# the token itself names some state dirs (obsidian/, vscodium/)
+# The token itself names some state dirs (obsidian/, vscodium/).
 while IFS= read -r t; do printf '%s\t%s\n' "$(lc "$t")" "$t"; done \
   < <(brew list --cask 2>/dev/null || true) >> "$tmp/brew-name"
 # sync: folder paths from the live syncthing config.
@@ -88,8 +93,8 @@ sed -n 's/.*<folder .*path="\([^"]*\)".*/\1/p' \
 # --- helpers ----------------------------------------------------------------
 lookup_in() { awk -F'\t' -v k="$1" '$1==k{print $2; exit}' "$2" 2>/dev/null; }
 
-# repo hit: the path equals, contains, or sits inside a [dotfiles] target (a
-# target's parent dir IS repo state).
+# A repo hit: the path equals a [dotfiles] target, sits inside one, or is a
+# parent of one. A parent dir of a target holds repo state.
 under_repo() {
   local p="$1" t
   while IFS= read -r t; do
@@ -136,7 +141,7 @@ emit() { # kind item path domain -> manifest line
 : > "$tmp/body"
 for d in "$LIB/Application Support"/*/; do
   n=${d%/}; n=${n##*/}
-  # Daemon-owned dirs (the OS's own state, not an app's) and Apple names.
+  # Dirs the OS daemons own (OS state, not app state) and Apple names.
   case "$n" in
     com.apple.*|AddressBook|Animoji|App\ Store|AskPermission|Automator|CallHistory*|CloudDocs|CloudKit|Configuration\ Profiles|ControlCenter|CrashReporter|DifferentialPrivacy|DiskImages|FamilySettings|FaceTime|FileProvider|IntelligenceFlow|Knowledge|MobileSync|SESStorage|SyncServices|appplaceholdersyncd|contactsd|homeenergyd|iLifeMediaBrowser|icdd|icloudmailagent|identityservicesd|locationaccessstored|networkserviceproxy|tipsd) continue ;;
   esac
@@ -149,7 +154,7 @@ for d in "$LIB/Containers"/*/; do
 done
 for d in "$LIB/Group Containers"/*/; do
   n=${d%/}; n=${n##*/}
-  # Team-id prefixes (243LU875E5.groups.com.apple.podcasts) still name Apple.
+  # A team-id prefix (243LU875E5.groups.com.apple.podcasts) still names Apple.
   case "$n" in group.com.apple.*|com.apple.*|*com.apple.*) continue ;; esac
   emit group "$n" "${d%/}" "$(printf '%s' "${n#group.}" | sed -E 's/^[A-Z0-9]{10}\.//')"
 done
@@ -168,8 +173,9 @@ for f in /Library/LaunchAgents/*.plist /Library/LaunchDaemons/*.plist; do
 done
 adb="$LIB/Accounts/Accounts4.sqlite"
 if [ -f "$adb" ]; then
-  # ZACCOUNTTYPE is an integer FK; identity is ZACCOUNTTYPE.ZIDENTIFIER (macOS 27
-  # has no ZLABEL on ZACCOUNT). Ladder: names+who, names only, raw table last.
+  # ZACCOUNTTYPE is an integer foreign key. The account identity is
+  # ZACCOUNTTYPE.ZIDENTIFIER, because macOS 27 has no ZLABEL on ZACCOUNT.
+  # Three steps: names plus users, then names only, then the raw table.
   rows=$(sqlite3 -readonly "$adb" \
           "select lower(t.ZIDENTIFIER) ||' '|| coalesce(nullif(a.ZUSERNAME,''),'')
            from ZACCOUNT a join ZACCOUNTTYPE t on a.ZACCOUNTTYPE = t.Z_PK;" \
@@ -199,9 +205,9 @@ mv "$tmp/manifest" "$out"
 echo "saved: $out" >&2
 
 # --- report ------------------------------------------------------------------
-# Sizes first: stdout-only data (they change between runs and would poison
-# the diffs), feeding the report below. The manifest keeps names, not paths,
-# so the path is rebuilt per kind.
+# Sizes first. They change between runs and corrupt the diff, so they go to
+# stdout only. The report below reads them. The manifest keeps names, not
+# paths, so each kind rebuilds its path.
 : > "$tmp/sizes"
 if [ -z "$quick" ]; then
   LC_ALL=C sort -u "$tmp/body" \
@@ -227,7 +233,7 @@ for kind in appsupport container group prefs agent systemagent account; do
   label=$kind
   [ "$kind" = account ] && label=accounts
   printf '\n== %s (%s)\n' "$label" "$count"
-  # LC_ALL=C: '?' sorts before every origin word, so the findings lead.
+  # LC_ALL=C puts '?' before every origin word, so the open items come first.
   awk -F'\t' -v k="$kind" '$1==k{print $2"\t"$3}' "$tmp/body" | LC_ALL=C sort \
     | while IFS=$'\t' read -r o i; do
         s="" kk=""
