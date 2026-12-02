@@ -7,10 +7,7 @@ accent = "color_red"
 icon = "\U000F01C4"  # nf-md-desktop-mac
 # The servers are local here; the base uses the tailnet FQDN.
 omp_base = "127.0.0.1"
-# iogpu.wired_limit_mb, applied by the wired-limit LaunchDaemon: the only
-# thing between a full pool and a frozen machine. 96 GiB = 75% of RAM.
-# A var, not an [env] entry: the launchd templates render `env` from the OS
-# environment only, so a config [env] value never reaches them.
+# a var, not [env]: launchd templates see only the OS environment
 WIRED_LIMIT_MB = "98304"
 
 [env]
@@ -36,18 +33,9 @@ environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 kickstart = true
-# A reload of this job (any change to this section, or --force-restart)
-# kills in-flight inference; wait for the pool to drain first. The check
-# reads GET /api/events, whose first inflight message is the snapshot:
-# idle is {"operation":"snapshot"} ALONE -- an empty requests array is
-# dropped by omitempty, only a busy snapshot carries "requests":[...].
-# So: snapshot seen (stream and auth worked) and no "requests" anywhere
-# in the window. /api models running are not the signal: a preloaded
-# engine is resident while idle. A request that arrives between snapshot
-# and reload is not caught -- same window mise's own pgrep example has.
-# 30 m covers one long agentic generation; on timeout the old definition
-# stays (skip) and the next apply retries. Key read at check time, not
-# rendered into the config.
+# reload waits for the in-flight set to drain: idle = the /api/events inflight
+# snapshot with no "requests" key (omitempty drops the empty array). Key read
+# at check time.
 restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
 
 [bootstrap.macos.launchd.agents.omlx]
@@ -150,25 +138,16 @@ stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The GPU wired-memory fuse: iogpu.wired_limit_mb resets at every boot, and
-# this is the only thing between a full pool and a frozen machine. It is the
-# same /Library/LaunchDaemons/dev.mise.wired-limit.plist (same label) that
-# system-check wrote by heredoc; the first `launchd-daemons apply` overwrites
-# that file with the mise-owned one, and a changed value re-applies through
-# kickstart. Boot is covered by run_at_load.
+# the sysctl resets at boot: run_at_load re-applies, kickstart covers changes
 [bootstrap.macos.launchd.daemons.wired-limit]
 program = "/usr/sbin/sysctl"
 args = ["-w", "iogpu.wired_limit_mb={{ vars.WIRED_LIMIT_MB }}"]
 run_at_load = true
 kickstart = true
 
-# The always-on desktop profile (system-check's pmset -a line, declared):
-# only the display sleeps; no standby, hibernation, Power Nap or Low Power
-# Mode; autorestart after a power cut; wake for network access. mise writes
-# the differing values with one sudo pmset -a. The laptop profile stays in
-# system-check -- it needs the -b/-c per-power-source split, which pmset -a
-# cannot express; autorestartatconnect stays there too (probed without -a,
-# a host that rejects it only warns).
+# mise writes the differing values with one sudo pmset -a. The laptop -b/-c
+# split and autorestartatconnect cannot be expressed this way and stay in
+# system-check.
 [bootstrap.settings.macos.power]
 sleep = 0
 disksleep = 0

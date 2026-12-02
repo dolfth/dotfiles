@@ -96,12 +96,8 @@ task.logs = true
 # does the same on its own.
 command_line_tools = true
 
-# The Application Firewall, both Macs (was a sudo block in system-check):
-# block unsolicited inbound, ignore probes. `mise bootstrap firewall`
-# applies it. state + stealth are the SSH-safe pair -- Remote Login rides
-# on allow_signed, which macOS defaults to on and this config leaves
-# alone; mise's lockout refusal only guards block_all / allow_signed=false
-# / blocking sshd, none of which is declared here.
+# `mise bootstrap firewall`. state+stealth are the SSH-safe pair; block_all
+# or allow_signed=false would cut SSH -- mise refuses them over an SSH session.
 [bootstrap.macos.firewall]
 state = "enabled"
 stealth_mode = true

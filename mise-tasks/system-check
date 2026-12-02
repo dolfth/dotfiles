@@ -185,9 +185,7 @@ fi
 
 ##### Firewall ################################################################
 #
-# Declared, not scripted: [bootstrap.macos.firewall] in mise.toml (state on,
-# stealth on) converges through `mise bootstrap firewall`. Keep block_all out
-# of that declaration -- it cuts SSH, and mise refuses it over an SSH session.
+# Declared in mise.toml [bootstrap.macos.firewall]; mise converges it.
 
 ##### MagicDNS in /etc/resolv.conf ############################################
 #
@@ -209,23 +207,20 @@ fi
 
 ##### Power management ########################################################
 #
-# The pmset -a values are declared -- gza's profile lives in
-# [bootstrap.settings.macos.power] and the bootstrap macos-defaults step
-# writes the diff. What is left here is what that form cannot express. By the
-# host module's KIND (laptop | desktop); unknown hosts get the laptop profile.
+# The pmset -a profile is declared (gza: mise.gza.toml). What is left here is
+# what pmset -a cannot express. By the host module's KIND (laptop | desktop);
+# unknown hosts get the laptop profile.
 
 case "${KIND:-laptop}" in
   desktop)
     # "Start up when power is connected" (macOS 26.5+, recent Macs only, pmset
-    # the only scripted way). Not a -a setting: probed without it, so a host
-    # that rejects the key warns instead of failing the bootstrap.
+    # the only scripted way); unsupported hosts reject the key, so warn.
     if ! sudo pmset autorestartatconnect 1; then
       echo "  'Start up when power is connected' unavailable here (needs Mac mini 2024+ / Mac Studio 2025+ / iMac 2024+ on macOS 26.5+): set it in System Settings > Energy"
     fi
     ;;
   *)
-    # Laptop: sleep when idle, sooner on battery than on AC. The -b/-c split
-    # is why this stays scripted: mise's power section is pmset -a only.
+    # Laptop: sleep when idle, sooner on battery than on AC.
     sudo pmset -b sleep 5 displaysleep 5 disksleep 10 standby 1 powernap 0
     sudo pmset -c sleep 10 displaysleep 10 disksleep 10 powernap 0
     ;;
@@ -257,11 +252,8 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
 
   ##### GPU wired memory ######################################################
   #
-  # Declared, not scripted: [bootstrap.macos.launchd.daemons.wired-limit] in
-  # the gza module owns /Library/LaunchDaemons/dev.mise.wired-limit.plist --
-  # same label, mise-managed. `mise bootstrap macos launchd-daemons apply`
-  # takes the heredoc-written file over on its first run; the cap value lives
-  # in WIRED_LIMIT_MB. One manager only: do not re-add a sudo tee here.
+  # Declared in the gza module [bootstrap.macos.launchd.daemons.wired-limit];
+  # value from WIRED_LIMIT_MB.
 
   ##### Screen Sharing ########################################################
   #
