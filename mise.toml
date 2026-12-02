@@ -4,7 +4,7 @@
 
 # Upgrade mise on every host before raising this: mise below the floor
 # refuses every command.
-min_version = "2026.11.3"
+min_version = "2026.12.0"
 
 [env]
 # Reaches every activated shell; zshenv covers the plain `$SHELL -c` zsh.
