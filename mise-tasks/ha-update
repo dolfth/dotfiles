@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin"
 # The HA updater: an omp run installs pending Home Assistant updates over the
 # API (agent-jobs/ha-update.md); an unsandboxed leg reports over ntfy.
 #
@@ -19,11 +20,6 @@
 # a fault: seed it with `mise run ha-update`.
 
 set -uo pipefail
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "ha-update is macOS-only (launchd clocks, nono sandbox); skipping."
-  exit 0
-fi
 
 repo="$HOME/.config/mise"
 # shellcheck source=mise-tasks/_agent-job.sh

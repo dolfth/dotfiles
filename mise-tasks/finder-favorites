@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # Finder sidebar Favorites := exactly the visible $HOME directories, sorted --
 # declarative like the Dock rule; hand-pinned tiles go. Finder stores them as
 # an LSSharedFileList sfl4 archive, so the write goes through that
@@ -10,11 +11,6 @@
 # bounds even a wedged call. Cosmetic: any failure warns and exits 0.
 
 set -uo pipefail   # no -e: the swift guard below reports and passes
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "finder-favorites is macOS-only; skipping."
-  exit 0
-fi
 
 # macOS 27 SDK signatures: Insert(list, afterItem, displayName?, iconRef?, url,
 # properties?, moreToFollow?), Move(list, item, afterItem), Remove(list, item). The old

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin"
 # The external probe of nwa (brief: agent-jobs/nwa-health.md): scripted ssh
 # probes run by this task, unsandboxed; a supervised offline writer turns
 # the bundle into notes and a report; an unsandboxed leg reports over ntfy.
@@ -26,11 +27,6 @@
 # open problem reads as new.
 
 set -uo pipefail
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "nwa-health is macOS-only (launchd clocks, nono sandbox); skipping."
-  exit 0
-fi
 
 repo="$HOME/.config/mise"
 # shellcheck source=mise-tasks/_path.sh

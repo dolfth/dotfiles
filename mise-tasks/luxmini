@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin || test x${HOST:-none} != xgza"
 # LuxMini, the front-LED menu-bar app. Brew cannot carry it: upstream
 # publishes no tap and brew 7 loads casks by name only, so like dev-agents'
 # omp binary the install is the task's -- pinned DMG (vars.luxmini_version +
@@ -16,16 +17,6 @@ set -euo pipefail
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "luxmini is macOS-only; skipping."
-  exit 0
-fi
-h="$(host_id)"
-if [ "$h" != "gza" ]; then
-  echo "not gza (HOST=${h:-unset}); the front LED is desktop hardware; skipping."
-  exit 0
-fi
 
 # Warn and exit 0 like brew-bundle: this runs in the bootstrap's package
 # phase, where a failed entry must not stop the dotfiles and agents.

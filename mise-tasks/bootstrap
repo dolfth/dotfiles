@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # LaunchAgent self-heal. Runs after macos-launchd-agents rewrites plists:
 # bootstrap loads any not-yet-loaded job, kickstart any loaded-but-dead one
 # (no-op on a healthy agent; never kills a running server). No-op off macOS
 # and wherever the agents are not declared.
 
 set -uo pipefail   # no -e: one agent failing must not abort the other
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "agent self-heal is macOS-only; skipping."
-  exit 0
-fi
 
 gui="gui/$(id -u)"
 # A job whose binary is missing can never reach the running state and launchctl blocks

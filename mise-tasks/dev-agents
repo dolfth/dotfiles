@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin || test x${HOST:-none} != xgza"
 # gza's omp sandbox: the omp entry points -- omp, local-omp, nwa-omp, each a
 # profile plus a root:wheel wrapper under /usr/local -- and the machine-checked
 # invariants below. Other hosts skip (mca reaches omp over ssh/mosh).
@@ -41,17 +42,6 @@ set -euo pipefail
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "dev-agents is macOS-only; skipping."
-  exit 0
-fi
-
-h="$(host_id)"
-if [ "$h" != "gza" ]; then
-  echo "not gza (HOST=${h:-unset}); skipping."
-  exit 0
-fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 profile_src="$root/nono/omp.json"

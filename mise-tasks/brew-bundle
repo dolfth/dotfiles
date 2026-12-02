@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # brew bundle --no-upgrade installs what is missing without touching what is
 # present (upgrades are up's job). A failed entry warns and continues so the
 # bootstrap still deploys dotfiles and agents.
@@ -8,9 +9,6 @@ set -euo pipefail
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "${BASH_SOURCE[0]}")/_path.sh"
 
-if [ "$(uname -s)" != "Darwin" ]; then
-  exit 0
-fi
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Anonymous install analytics stay off host-wide: the persistent setting
 # covers every later brew run, brew bundle can hide behind its watchdog.

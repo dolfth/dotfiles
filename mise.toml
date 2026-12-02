@@ -65,7 +65,20 @@ luxmini_sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d35
 # ~/.gitconfig would override ~/.config/git/config.
 "~/.gitconfig" = { mode = "absent" }
 
-"~/.config/fish/config.fish" = "fish/config.fish"
+# A copy, not a symlink: mise's managed activation block cannot be
+# edited through a symlink into the tracked file.
+"~/.config/fish/config.fish" = { source = "fish/config.fish", mode = "copy" }
+# The mise activation block, owned and written by mise (a dotfiles edit,
+# so `mise dot diff` stays clean): activation in interactive shells,
+# shims elsewhere. The file's static PATH lines precede it, so `mise`
+# resolves when the block runs.
+"~/.config/fish/config.fish/activate" = { block = """
+if status is-interactive
+    mise activate fish | source
+else
+    mise activate fish --shims | source
+end
+""" }
 
 "~/.config/starship.toml" = { source = "starship.toml.tera", mode = "template" }
 "~/.config/ghostty/config" = "ghostty/config"

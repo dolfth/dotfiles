@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin"
 # The HA health check: an omp run reads Home Assistant through the read-only
 # MCP server (agent-jobs/ha-monitor.md); an unsandboxed leg reports over ntfy.
 #
@@ -20,11 +21,6 @@
 # clock has not reached 04:38: seed it with `mise run ha-monitor`.
 
 set -uo pipefail
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "ha-monitor is macOS-only (launchd clocks, nono sandbox); skipping."
-  exit 0
-fi
 
 repo="$HOME/.config/mise"
 # shellcheck source=mise-tasks/_agent-job.sh

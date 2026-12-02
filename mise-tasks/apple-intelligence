@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin || test $(uname -m) != arm64 || test $(sw_vers -productVersion | cut -d. -f1) -lt 27"
 # Apple Intelligence removal via pared (https://github.com/4evy/pared): every
 # feature off, the managed profile that blocks re-downloads (the ceiling
 # without supervised MDM), the downloaded models removed. SIP stays on.
 # No-op off Apple silicon macOS 27+.
 
 set -uo pipefail   # no -e: one step failing must not abort the rest
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "apple-intelligence is macOS-only; skipping."
-  exit 0
-fi
-if [ "$(sysctl -in hw.optional.arm64)" != "1" ]; then
-  echo "apple-intelligence: Apple silicon only; skipping."
-  exit 0
-fi
-if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 27 ]; then
-  echo "apple-intelligence: needs macOS 27 or newer (have $(sw_vers -productVersion)); skipping."
-  exit 0
-fi
 
 ##### 1. The pinned release binary ###########################################
 #

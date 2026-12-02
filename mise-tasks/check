@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # The repo's own self-test, wired in automatically: the pre-commit/pre-push
 # hooks refuse unchecked trees, the final hook ends every bootstrap with it.
 # Five legs:
@@ -20,11 +21,6 @@ set -uo pipefail   # no -e: every leg runs and reports; the exit code sums up
 . "$(dirname "$0")/_path.sh"
 
 rc=0
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "check is macOS-only (its dotfiles and launchd legs are); skipping."
-  exit 0
-fi
-
 # The omp sandbox answers EPERM for ~/Library, and a bare test reads a denial
 # as absence -- ask ls what it saw: "visible", "absent", or "denied".
 file_state() {

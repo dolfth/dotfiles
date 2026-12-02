@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # Runs from the bootstrap final hook. The user-level parts apply without
 # sudo; the system part is TTY-gated so an unattended bootstrap skips it
 # instead of hanging on a password prompt.
 
 set -uo pipefail   # no -e before sudo: some commands fail naturally (defaults, killall)
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "system-check is macOS-only; skipping."
-  exit 0
-fi
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"

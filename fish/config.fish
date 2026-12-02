@@ -18,15 +18,10 @@ end
 # carries, needed for the sk keys (~/.ssh/id_ecdsa_sk) fish shells sign with.
 set -gx SSH_SK_PROVIDER /usr/lib/ssh-keychain.dylib
 
-# mise: activation. It is on PATH by here (the brew prefix or
-# ~/.local/bin); the guard keeps the block a no-op where mise is absent.
-if type -q mise
-    if status is-interactive
-        mise activate fish | source
-    else
-        mise activate fish --shims | source
-    end
-end
+# mise activation: the live ~/.config/fish/config.fish is a copy; mise
+# appends its managed activation block to it (the
+# ~/.config/fish/config.fish/activate dotfiles entry). The static PATH
+# lines above must precede that block.
 
 if status is-interactive
     alias ll "ls -alh"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # HEAD every pinned release asset -- the omp binary, the pared tarball +
 # checksum sidecar, the LuxMini DMG -- so upstream removing or renaming one
 # is announced before it breaks a bootstrap on the one box that matters.
@@ -11,11 +12,6 @@
 # from under a consumer.
 
 set -uo pipefail   # no -e: check every pin, report all of them
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "pin-check is macOS-only; skipping."
-  exit 0
-fi
 
 log="$HOME/Library/Logs/pin-check.log"
 failures=()

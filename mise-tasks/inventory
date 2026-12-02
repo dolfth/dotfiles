@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
 # A diffable manifest of app state on this Mac: what lives in ~/Library that
 # the repo does not own, annotated by who does. It answers "what has not
 # transferred between the Macs yet". Run on both hosts (a terminal -- the
@@ -13,9 +14,6 @@
 set -euo pipefail
 shopt -s nullglob
 
-if [ "$(uname -s)" != "Darwin" ]; then
-  exit 0
-fi
 quick=""
 [ "${1:-}" = "--quick" ] && quick=1
 
