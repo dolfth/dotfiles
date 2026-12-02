@@ -21,7 +21,10 @@ its global config.
 must also already be in the purchase history.
 
 ```bash
-# 1. Install Command Line Tools for git and Homebrew
+# 1. Install Command Line Tools for git and Homebrew. Over SSH there is
+#    no dialog to click: install mise first (curl mise.run), then run
+#    `sudo mise bootstrap macos command-line-tools apply` instead. The
+#    bootstrap installs them too (command_line_tools in mise.toml).
 xcode-select --install
 
 # 2. Secure Enclave identity for this machine, then its ssh handle in
@@ -54,7 +57,8 @@ mise bootstrap --adopt 'git@github.com:dolfth/dotfiles.git?ref=main' -E gza --sa
 ```
 
 The last step clones the repo into `~/.config/mise` and runs the
-bootstrap: packages (`brew bundle` over the Brewfiles), dotfiles, the
+bootstrap: the Command Line Tools when missing, then packages
+(`brew bundle` over the Brewfiles), dotfiles, the
 system settings, the launchd agents, the vscodium extensions, and, on
 gza, the herdr extensions and the omp sandbox. Finally the Apple
 Intelligence removal on both.
