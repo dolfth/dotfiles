@@ -97,8 +97,8 @@ job_prompt() {
 ## Notes size
 
 Keep \`monitor-notes.md\` under ${notes_limit} characters: it is read at the
-start of every run. Merge and shorten entries; no run log -- the single
-'Last run' line only. API mechanics you learned belong in the Environment
+start of every run. Merge and shorten entries. No run log, only the single
+'Last run' line. API mechanics you learned belong in the Environment
 section of the notes, or better, propose them to the user for this task file.
 
 ## Clock
@@ -115,13 +115,13 @@ If there is nothing to report, your entire last message is: ${quiet_answer}
 ## API gotchas (verified, do not rediscover)
 
 - WS registries: \`config/device_registry/list\`, \`config/entity_registry/list\`,
-  \`repairs/list_issues\`, \`config_entries/get\`. \`/api/error_log\` is gone (404)
-  -> \`system_log__get_entries\`.
-- \`trace/list\`: \`{"domain":"automation","item_id":"<id>"}\` (string, one id);
-  \`trace/get\` adds \`run_id\`; \`result.trace\` is dict path->list, timestamps
-  are \`{start, finish}\`.
-- \`/api/\` answers 200 before integrations are warm after a restart: fresh
-  boot + silent log = wait and re-check, not 'healthy'.
+  \`repairs/list_issues\`, \`config_entries/get\`. \`/api/error_log\` is gone (404),
+  use \`system_log__get_entries\`.
+- \`trace/list\`: \`{"domain":"automation","item_id":"<id>"}\` (string, one id).
+  \`trace/get\` adds \`run_id\`. \`result.trace\` is a dict of path to list, and
+  timestamps are \`{start, finish}\`.
+- \`/api/\` answers 200 before integrations are warm after a restart: a fresh
+  boot with an empty log means wait and re-check, not 'healthy'.
 EOF
 }
 

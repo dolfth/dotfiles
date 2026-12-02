@@ -19,7 +19,7 @@ set -uo pipefail   # No -e. The swift block below reports failures and lets the 
 # url, properties?, moreToFollow?), Move(list, item, afterItem),
 # Remove(list, item). The old Top/Bottom/Last anchor constants no longer
 # exist as symbols, so anchor to a real item.
-timeout 90 swift -suppress-warnings - <<'EOF' || echo "  favorites: LSSharedFileList failed (headless session? or 90s watchdog); rerun at the keyboard"
+timeout 90 swift -suppress-warnings - <<'EOF' || echo "  favorites: LSSharedFileList failed. Headless session or the 90 s timeout. Rerun at the keyboard"
 import Foundation
 import CoreServices
 
@@ -56,7 +56,7 @@ if items.isEmpty {
     // insertItemURL's afterItem is non-optional and the sentinel anchors
     // are gone. A real macOS install always ships four default favorites,
     // so refusing beats guessing an anchor.
-    print("  favorites: list is empty; refusing (no insert anchor without items)")
+    print("  favorites: list is empty. Refusing, there is no insert anchor without items")
     exit(0)
 }
 

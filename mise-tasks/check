@@ -45,7 +45,7 @@ rm -f "$gate_err"
 
 echo "== 2. shellcheck"
 if ! command -v shellcheck >/dev/null 2>&1; then
-  echo "  shellcheck missing -- it is in the Brewfile; mise run brew-bundle" >&2
+  echo "  shellcheck missing. It is in the Brewfile: mise run brew-bundle" >&2
   rc=1
 else
   # Use find, not a glob. shellcheck refuses a directory argument without -r,
@@ -64,7 +64,7 @@ echo "== 3. dotfiles idempotence"
 probe=$(ls "$HOME/.config/starship.toml" 2>&1)
 case "$probe" in
   *"Operation not permitted"*)
-    echo "  sandboxed shell: dotfile targets unreadable, leg skipped -- run outside the omp sandbox"
+    echo "  sandboxed shell: dotfile targets unreadable. Leg skipped. Run outside the omp sandbox"
     ;;
   *)
     if diff_out=$(mise dot diff 2>&1); then
@@ -76,11 +76,11 @@ case "$probe" in
     ;;
 esac
 
-echo "== 4. pin-check heartbeat"
+echo "== 4. pin-check log freshness"
 agent="gui/$(id -u)/dev.mise.pin-check"
 log="$HOME/Library/Logs/pin-check.log"
 if ! launchctl print "$agent" >/dev/null 2>&1; then
-  rc=1; echo "  dev.mise.pin-check not loaded -- mise bootstrap macos launchd-agents apply" >&2
+  rc=1; echo "  dev.mise.pin-check not loaded. Apply: mise bootstrap macos launchd-agents apply" >&2
 elif [ ! -f "$log" ]; then
   # Grace for a newly installed agent. The final hook runs this task at every
   # bootstrap, and a fresh install has not reached its first calendar time.
@@ -91,14 +91,14 @@ elif [ ! -f "$log" ]; then
   case "$(file_state "$plist")" in
     visible)
       if [ -n "$(find "$plist" -mtime -9 2>/dev/null)" ]; then
-        echo "  agent installed, first heartbeat pending -- seed the log with: mise run pin-check"
+        echo "  agent installed, first scheduled run pending. Seed the log with: mise run pin-check"
       else
-        rc=1; echo "  agent loaded but $(basename "$log") missing -- it has never run: mise run pin-check" >&2
+        rc=1; echo "  agent loaded but $(basename "$log") missing. It has never run: mise run pin-check" >&2
       fi ;;
     denied)
-      echo "  log missing and the install date is unreadable in the sandbox -- unverifiable here; the bootstrap check run is the gate" ;;
+      echo "  log missing and the install date is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
     *)
-      rc=1; echo "  agent loaded but the plist is absent -- $(basename "$log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
+      rc=1; echo "  agent loaded but the plist is absent. $(basename "$log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
   esac
 else
   # The newest line that carries a date, not the newest line. The pin-check
@@ -106,19 +106,19 @@ else
   # of a scheduled run. The agent's stdout goes to a separate file.
   last_line=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' "$log" | tail -1)
   if [ -z "$last_line" ]; then
-    rc=1; echo "  log holds no dated heartbeat line: $(tail -1 "$log")" >&2
+    rc=1; echo "  log holds no dated line: $(tail -1 "$log")" >&2
   elif last_epoch=$(date -j -f '%Y-%m-%d' "${last_line%% *}" +%s 2>/dev/null); then
     age=$(( ($(date +%s) - last_epoch) / 86400 ))
     echo "  last run ${age}d ago: $last_line"
     if [ "$age" -gt 8 ]; then
-      rc=1; echo "  weekly heartbeat stale (>8d): the agent is not firing" >&2
+      rc=1; echo "  weekly log line stale (>8d): the agent is not firing" >&2
     fi
   else
-    rc=1; echo "  heartbeat line carries no parseable date: $last_line" >&2
+    rc=1; echo "  log line carries no parseable date: $last_line" >&2
   fi
 fi
 
-echo "== 5. agent jobs heartbeat (gza)"
+echo "== 5. agent job logs (gza)"
 # The host test uses HOST, not the readability of the plist. The sandbox
 # blocks ~/Library/LaunchAgents, and a plain test reports such a blocked
 # dir as empty.
@@ -137,7 +137,7 @@ for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
   jm_log="$HOME/Library/Logs/${jm_name}.log"
   if ! launchctl print "gui/$(id -u)/dev.mise.${jm_name}" >/dev/null 2>&1 \
     || ! launchctl print "gui/$(id -u)/dev.mise.${jm_name}-report" >/dev/null 2>&1; then
-    rc=1; echo "  ${jm_name} agents not loaded -- mise bootstrap macos launchd-agents apply" >&2
+    rc=1; echo "  ${jm_name} agents not loaded. Apply: mise bootstrap macos launchd-agents apply" >&2
   elif [ ! -f "$jm_log" ]; then
     # The grace window is the freshness limit of the job itself, not a flat
     # 2 days.
@@ -147,27 +147,27 @@ for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
     case "$(file_state "$jm_plist")" in
       visible)
         if [ -n "$(find "$jm_plist" -mtime "-$((jm_max + 1))" 2>/dev/null)" ]; then
-          echo "  ${jm_name}: agents installed, first heartbeat pending -- seed the log with: mise run ${jm_name}"
+          echo "  ${jm_name}: agents installed, first scheduled run pending. Seed the log with: mise run ${jm_name}"
         else
-          rc=1; echo "  ${jm_name} agents loaded but $(basename "$jm_log") missing -- they have never run: mise run ${jm_name}" >&2
+          rc=1; echo "  ${jm_name} agents loaded but $(basename "$jm_log") missing. They have never run: mise run ${jm_name}" >&2
         fi ;;
       denied)
-        echo "  ${jm_name}: log missing and the install date is unreadable in the sandbox -- unverifiable here; the bootstrap check run is the gate" ;;
+        echo "  ${jm_name}: log missing and the install date is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
       *)
-        rc=1; echo "  ${jm_name} agents loaded but the plist is absent -- $(basename "$jm_log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
+        rc=1; echo "  ${jm_name} agents loaded but the plist is absent. $(basename "$jm_log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
     esac
   else
     last_line=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} ' "$jm_log" | tail -1)
     if [ -z "$last_line" ]; then
-      rc=1; echo "  ${jm_name}: log holds no dated heartbeat line: $(tail -1 "$jm_log")" >&2
+      rc=1; echo "  ${jm_name}: log holds no dated line: $(tail -1 "$jm_log")" >&2
     elif last_epoch=$(date -j -f '%Y-%m-%d' "${last_line%% *}" +%s 2>/dev/null); then
       age=$(( ($(date +%s) - last_epoch) / 86400 ))
       echo "  ${jm_name}: last run ${age}d ago: $last_line"
       if [ "$age" -gt "$jm_max" ]; then
-        rc=1; echo "  ${jm_name} heartbeat stale (>${jm_max}d): the agent is not firing" >&2
+        rc=1; echo "  ${jm_name} log line stale (>${jm_max}d): the agent is not firing" >&2
       fi
     else
-      rc=1; echo "  ${jm_name}: heartbeat line carries no parseable date: $last_line" >&2
+      rc=1; echo "  ${jm_name}: log line carries no parseable date: $last_line" >&2
     fi
   fi
 done

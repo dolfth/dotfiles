@@ -45,7 +45,7 @@ wait "$watchdog" 2>/dev/null || true
 if [ "$rc" -eq 0 ]; then
   echo "brew bundle: all Brewfile entries installed"
 else
-  echo "WARNING: brew bundle failed or was cut off at 30 minutes (rc=$rc); the bootstrap continues (dotfiles and agents still deploy)." >&2
+  echo "WARNING: brew bundle failed or was cut off at 30 minutes (rc=$rc). The bootstrap continues, dotfiles and agents still deploy." >&2
   echo "If it stalled on an App Store app, sign in to the App Store (the missing ids are listed below), then re-run in a terminal:" >&2
   echo "  cat ${files[*]} > /tmp/Brewfile.all && brew bundle --no-upgrade --file=/tmp/Brewfile.all" >&2
 fi
@@ -60,7 +60,7 @@ if [ -n "$expected" ] && command -v mas >/dev/null 2>&1; then
     echo "$installed" | grep -q "^${id}$" || missing="$missing  $id"
   done
   if [ -n "$missing" ]; then
-    echo "NOTE: these App Store apps could not be installed -- ensure you're" >&2
+    echo "NOTE: these App Store apps could not be installed. Make sure you are" >&2
     echo "signed in and they appear in your purchase history:" >&2
     echo "$missing" >&2
   fi

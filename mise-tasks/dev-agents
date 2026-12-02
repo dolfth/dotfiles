@@ -127,8 +127,8 @@ check() {
   local strict="${1:-strict}"
   # A sandbox cannot see /usr/local/etc/nono. An unreadable file then reads
   # as a missing file. nono sets NONO_CAP_FILE.
-  [ -z "${NONO_CAP_FILE:-}" ] || fail "running inside a nono sandbox; the check must run unsandboxed -- run 'mise run dev-agents check' from a normal terminal"
-  command -v nono >/dev/null || fail "nono not installed (Brewfile entry; run the bootstrap or brew install nono)"
+  [ -z "${NONO_CAP_FILE:-}" ] || fail "running inside a nono sandbox. The check must run unsandboxed. Run 'mise run dev-agents check' from a normal terminal"
+  command -v nono >/dev/null || fail "nono not installed, it is a Brewfile entry. Run the bootstrap or brew install nono"
   command -v jq >/dev/null || fail "jq not installed"
 
   # nono tests a path at the deepest parent folder that exists. On a fresh
@@ -240,7 +240,7 @@ check() {
   grep -q "nono wrap " "$wrapper_src" || fail "wrapper does not use 'nono wrap'"
   grep -q "export HERDR_AGENT=omp" "$wrapper_src" || fail "wrapper does not export HERDR_AGENT"
   grep -q "export BUN_INSTALL_CACHE_DIR=" "$wrapper_src" \
-    || fail "wrapper does not redirect the Bun install cache (~/.bun is denied; the memory embedder dies)"
+    || fail "wrapper does not redirect the Bun install cache. ~/.bun is denied, and the memory embedder stops working"
 
   # The same checks for the local wrapper, but run, not wrap. wrap hosts no
   # proxy.
@@ -352,9 +352,9 @@ check() {
   fi
   if [ -n "$stale" ]; then
     if [ "$strict" = strict ]; then
-      fail "$stale is stale; re-run mise run dev-agents"
+      fail "$stale is stale. Re-run: mise run dev-agents"
     fi
-    echo "  (stale: $stale -- the install below refreshes)"
+    echo "  (stale: $stale. The install below refreshes it)"
   fi
 
   # The wrapper must come first on PATH. A brew omp sorts before it. grep must
@@ -376,7 +376,7 @@ install_stack() {
   # TTY check: a bootstrap run with no person present cannot answer a password
   # prompt.
   if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
-    echo "==> dev-agents: the /usr/local install needs sudo and no TTY is attached; run 'mise run dev-agents' from a terminal."
+    echo "==> dev-agents: the /usr/local install needs sudo and no TTY is attached. Run 'mise run dev-agents' from a terminal."
     return 0
   fi
 
@@ -424,7 +424,7 @@ install_stack() {
     curl -fL --retry 3 -o "$tmp_bin" \
       "https://github.com/can1357/oh-my-pi/releases/download/v$omp_version/omp-darwin-arm64"
     echo "$omp_sha256  $tmp_bin" | shasum -a 256 -c - \
-      || fail "omp binary checksum mismatch -- refusing to install"
+      || fail "omp binary checksum mismatch. Refusing to install"
     sudo install -o root -g wheel -m 755 "$tmp_bin" "$raw_dst"
     rm -f "$tmp_bin"
   fi

@@ -71,12 +71,12 @@ agent_archive() {
 # enters the environment or argv.
 agent_ha_preflight() {
   if [ -z "$ha_host" ]; then
-    echo "no HA address at ~/.config/ha/host -- write it once: echo <lan-address> > ~/.config/ha/host (nwa's HA repo .env carries it)" \
+    echo "no HA address at ~/.config/ha/host. Write it once: echo <lan-address> > ~/.config/ha/host. The nwa HA repo .env carries it" \
       >"$state/skipped"
     exit 0
   fi
   if [ ! -r "$token" ]; then
-    echo "no HA token at $token -- copy it from nwa: scp nwa:Documents/code/homeassistant/.ha_token $token" \
+    echo "no HA token at $token. Copy it from nwa: scp nwa:Documents/code/homeassistant/.ha_token $token" \
       >"$state/skipped"
     exit 0
   fi
@@ -99,14 +99,14 @@ agent_run() {
   # terminal saw the files. job_preflight handles the job-specific
   # reachability and secrets.
   if [ ! -d "$repo_dir" ]; then
-    echo "$repo_label missing at $repo_dir -- clone it or move the job's context elsewhere" \
+    echo "$repo_label missing at $repo_dir. Clone it or move the job's context elsewhere" \
       >"$state/skipped"
     exit 0
   fi
   repo_probe=$(ls "$repo_dir" 2>&1 >/dev/null)
   case $repo_probe in
     *"Operation not permitted"*)
-      echo "$repo_label unreadable: Operation not permitted on $repo_dir -- TCC denies the launchd job ~/Documents (grant FDA to /bin/bash, or move the repo)" \
+      echo "$repo_label unreadable: Operation not permitted on $repo_dir. TCC denies the launchd job ~/Documents. Grant Full Disk Access to /bin/bash, or move the repo" \
         >"$state/skipped"
       exit 0 ;;
   esac
@@ -165,7 +165,7 @@ agent_run() {
 
 agent_report() {
   if [ ! -d "$state" ]; then
-    echo "No state directory at $state -- the job has never run; mise run $job_name" >&2
+    echo "No state directory at $state. The job has never run. Run: mise run $job_name" >&2
     exit 1
   fi
   cd "$state" || exit 1
@@ -196,9 +196,9 @@ agent_report() {
   failures=$(cat failures 2>/dev/null || echo 0)
   if [ -n "$attention" ]; then
     failures=$((failures + 1)); echo "$failures" >failures
-    [ "$failures" -gt 1 ] && run="$run; $failures runs in a row"
+    [ "$failures" -gt 1 ] && run="$run. $failures runs in a row"
   elif [ "${failures:-0}" -gt 0 ]; then
-    run="$run; recovered after $failures failed runs"; recovered=1
+    run="$run. Recovered after $failures failed runs"; recovered=1
     rm -f failures
     failures=0
   fi
@@ -218,7 +218,7 @@ agent_report() {
 
   if [ -n "$quiet" ] && [ -z "$attention" ] && [ -z "$recovered" ] && [ -z "$notes_err" ]; then
     echo "$msg"
-    echo "Nothing to report; no notification."
+    echo "Nothing to report. No notification."
     exit 0
   fi
 
@@ -243,7 +243,7 @@ agent_report() {
     exit 0
   fi
   if [ ! -r "$ntfy_file" ]; then
-    echo "no ntfy topic at $ntfy_file -- copy it from nwa (sops secret ntfy_topic)" >&2
+    echo "no ntfy topic at $ntfy_file. Copy it from nwa, sops secret ntfy_topic" >&2
     exit 1
   fi
   printf '%s' "$msg" | head -c 3900 | curl -fsS \

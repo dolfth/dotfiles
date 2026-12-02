@@ -154,19 +154,19 @@ if [ "$(uname -s)" = "Darwin" ]; then
       echo '# One host module (mise.<host>.toml); the shared macOS layer is in mise.toml.'
       echo "env = [$hosts]"
     } > "$repo/miserc.local.toml"
-    echo "Updated $repo/miserc.local.toml: the mac module now lives in mise.toml -- re-run 'mise bootstrap' to load the selection."
+    echo "Updated $repo/miserc.local.toml: the mac module now lives in mise.toml. Re-run 'mise bootstrap' to load the selection."
   fi
 fi
 # Config check: mise ignores the warning above by itself.
 tmp=$(mktemp)
 if ! mise env >/dev/null 2>"$tmp"; then
   cat "$tmp" >&2; rm -f "$tmp"
-  echo "mise bootstrap: the mise config does not parse; fix it and re-run." >&2
+  echo "mise bootstrap: the mise config does not parse. Fix it and re-run." >&2
   exit 1
 fi
 if grep -qE 'unknown field|did you mean' "$tmp"; then
   cat "$tmp" >&2; rm -f "$tmp"
-  echo "mise bootstrap: unknown fields in the mise config (above); fix them and re-run." >&2
+  echo "mise bootstrap: unknown fields in the mise config (above). Fix them and re-run." >&2
   exit 1
 fi
 rm -f "$tmp"

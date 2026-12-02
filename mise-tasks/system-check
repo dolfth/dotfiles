@@ -18,7 +18,7 @@ set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defau
 fda=1
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
   fda=
-  echo "==> No Full Disk Access (e.g. over SSH): skipping Mail, Safari, TextEdit and Displays defaults"
+  echo "==> No Full Disk Access (for example over SSH): skipping Mail, Safari, TextEdit and Displays defaults"
 fi
 
 if [ -n "$fda" ]; then
@@ -78,7 +78,7 @@ if let ours = others.first(where: isOurs),
 }
 guard let bm = try? dl.bookmarkData(options: [.withoutImplicitSecurityScope])
 else {
-    print("  Dock: no bookmark for \(dl.path); Downloads tile left as it was")
+    print("  Dock: no bookmark for \(dl.path). Downloads tile left as it was")
     exit(1)
 }
 // Microseconds since 1970. The Dock stores this unit in its tiles.
@@ -108,9 +108,9 @@ CFPreferencesAppSynchronize(dock)
 print("  Dock: wrote the Downloads directory-tile")
 exit(13)
 EOF
-[ "$dock_rc" = 127 ] && echo "  Dock: swift unavailable; Downloads tile skipped"
+[ "$dock_rc" = 127 ] && echo "  Dock: swift unavailable. Downloads tile skipped"
 if [ "$dock_rc" = 13 ]; then
-  killall Dock >/dev/null 2>&1 || echo "  Dock: restart failed; the tile appears when the Dock next starts"
+  killall Dock >/dev/null 2>&1 || echo "  Dock: restart failed. The tile appears when the Dock next starts"
 fi
 
 # Menu bar: the Bluetooth item. It is an int in the per-host controlcenter
@@ -160,12 +160,12 @@ fi
 ##### Sudo part (needs a TTY) #################################################
 
 if [ ! -t 0 ]; then
-  echo "==> Skipping system settings (no TTY; run 'mise run system-check' in a terminal)"
+  echo "==> Skipping system settings. No TTY. Run 'mise run system-check' in a terminal"
   exit 0
 fi
 
 echo "==> System settings (sudo required)"
-sudo -v || { echo "No sudo; skipping."; exit 0; }
+sudo -v || { echo "No sudo. Skipping."; exit 0; }
 set -eo pipefail   # After sudo succeeds: stop on real failures.
 
 ##### Touch ID for sudo #######################################################
@@ -198,7 +198,7 @@ fi
 # from a committed literal.
 tailnet="$(tailnet_domain)"
 if [ -z "$tailnet" ]; then
-  echo "  resolv.conf: no tailnet domain from scutil --dns (Tailscale not logged in?); skipped"
+  echo "  resolv.conf: no tailnet domain from scutil --dns (Tailscale not logged in?). Skipped"
 elif ! grep -q '^nameserver 100\.100\.100\.100' /etc/resolv.conf 2>/dev/null; then
   sudo tee /etc/resolv.conf >/dev/null <<EOF
 search $tailnet localdomain

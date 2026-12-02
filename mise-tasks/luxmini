@@ -44,13 +44,13 @@ fi
 # launch.
 install() {
   local version="$1" dmg attach_out mount ok=1
-  [ -w /Applications ] || warn "/Applications not writable (sandboxed shell?); LuxMini not installed"
+  [ -w /Applications ] || warn "/Applications not writable, a sandboxed shell? LuxMini not installed"
   dmg=$(mktemp "${TMPDIR:-/tmp}/LuxMini-$version.XXXXXX.dmg")
   curl -fsL --retry 3 -o "$dmg" \
     "https://github.com/bastiencantet/luxmini-public/releases/download/v$version/LuxMini-$version.dmg" \
     || { rm -f "$dmg"; warn "download failed for $version"; }
   ( cd "$(dirname "$dmg")" && echo "$pin_sha  $(basename "$dmg")" | shasum -a 256 -c --status ) \
-    || { rm -f "$dmg"; warn "checksum mismatch for $version; nothing installed"; }
+    || { rm -f "$dmg"; warn "checksum mismatch for $version. Nothing installed"; }
   # The last tab-separated column of the attach line is the mount point.
   # Use hdiutil, not the `diskutil image attach` form its macOS 27
   # deprecation warning suggests. hdiutil still works there and reaches
@@ -75,8 +75,8 @@ if [ -z "$installed" ]; then
 elif [ "$installed" = "$pinned" ]; then
   echo "luxmini $installed: at the pin"
 elif [ "$(printf '%s\n%s\n' "$pinned" "$installed" | sort -V | tail -1)" = "$installed" ]; then
-  echo "luxmini $installed: ahead of the pin ($pinned) via Sparkle; not downgrading"
+  echo "luxmini $installed: ahead of the pin ($pinned) through Sparkle. Not downgrading"
 else
-  echo "luxmini $installed: behind the pin ($pinned); reinstalling"
+  echo "luxmini $installed: behind the pin ($pinned). Reinstalling"
   install "$pinned"
 fi

@@ -38,7 +38,7 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.pin-check \
   # No RunAtLoad means it runs on demand by design. omlx is started by hand.
   # Self-healing brings back what the operator stopped.
   if ! plutil -extract RunAtLoad raw "$plist" 2>/dev/null | grep -qx true; then
-    echo "  ${agent}: on demand; left alone (its own task starts it)"
+    echo "  ${agent}: on demand. Left alone, its own task starts it"
     continue
   fi
   lc bootstrap "$gui" "$plist" 2>/dev/null || true
@@ -88,7 +88,7 @@ for pair in "omlx:8080" "llama-swap:9292"; do
     if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
       echo "  ${name}: agent owns port ${port}"
     else
-      echo "  ${name}: port ${port} held by ${owner} (pid ${pid}); the agent will take over when it exits"
+      echo "  ${name}: port ${port} held by ${owner} (pid ${pid}). The agent takes over when that process exits"
     fi
   fi
 done

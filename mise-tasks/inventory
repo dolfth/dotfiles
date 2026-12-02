@@ -30,14 +30,14 @@ lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 probe=$(ls "$LIB/Application Support" 2>&1) || true
 case "$probe" in
   *"Operation not permitted"*)
-    echo "inventory: the omp sandbox denies ~/Library/Application Support -- run this task from a normal terminal." >&2
+    echo "inventory: the omp sandbox denies ~/Library/Application Support. Run this task from a normal terminal." >&2
     exit 1
     ;;
 esac
 # The Full Disk Access probe, the same as in system-check. Without it, the
 # account db can read empty.
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
-  echo "NOTE: no Full Disk Access on this shell; the account section may be blind." >&2
+  echo "NOTE: no Full Disk Access on this shell. The account section may miss entries." >&2
 fi
 
 host="${HOST:-$(scutil --get LocalHostName 2>/dev/null || hostname -s)}"
@@ -225,7 +225,7 @@ fi
 
 total=$(wc -l < "$tmp/body" | tr -d ' ')
 unowned=$(awk -F'\t' '$2=="?"' "$tmp/body" | wc -l | tr -d ' ')
-printf 'inventory %s -- %s entries, %s unowned (?)\n' "$host" "$total" "$unowned"
+printf 'inventory %s: %s entries, %s unowned (?)\n' "$host" "$total" "$unowned"
 
 for kind in appsupport container group prefs agent systemagent account; do
   count=$(awk -F'\t' -v k="$kind" '$1==k' "$tmp/body" | wc -l | tr -d ' ')

@@ -91,12 +91,12 @@ probe() { # title command [bytes]
 
 job_preflight() {
   if [ -z "$tailnet" ]; then
-    echo "no tailnet domain from scutil --dns -- is Tailscale logged in?" \
+    echo "no tailnet domain from scutil --dns. Is Tailscale logged in?" \
       >"$state/skipped"
     exit 0
   fi
   if ! nc -z -w 5 "$nwa_host" 22 >/dev/null 2>&1; then
-    echo "nwa not reachable on port 22 ($nwa_host) -- box down or Tailscale asleep" \
+    echo "nwa not reachable on port 22 ($nwa_host). The host is down or Tailscale is asleep" \
       >"$state/skipped"
     exit 0
   fi
@@ -105,7 +105,7 @@ job_preflight() {
   # through the two keepalive settings. Either way the job skips with the
   # reason, and no model starts.
   if ! nwa_ssh uptime >/dev/null 2>&1; then
-    echo "ssh probe to $nwa_host failed -- stuck Tailscale approval, or the key is no longer accepted" \
+    echo "ssh probe to $nwa_host failed. Tailscale approval is stuck, or the key is no longer accepted" \
       >"$state/skipped"
     exit 0
   fi
@@ -160,7 +160,7 @@ seed() {
     echo "nixos-config repo missing at $nix_repo" >&2; exit 1
   fi
   if [ -s "$notes" ]; then
-    echo "notes already exist at $notes ($(wc -c <"$notes") bytes); not overwriting -- delete it first to re-seed" >&2
+    echo "notes already exist at $notes ($(wc -c <"$notes") bytes). Not overwriting. Delete the file first to seed again" >&2
     exit 1
   fi
   mkdir -p "$state"
@@ -184,21 +184,21 @@ job_prompt() {
 
 ## Probe bundle
 
-The runner's probe output is \`${probes}\` -- read it first, end to end.
+The runner's probe output is \`${probes}\`. Read it first, end to end.
 It is the only evidence about nwa this run will get.
 
 ## Notes size
 
 Keep \`health-notes.md\` under ${notes_limit} characters: it is read at the
-start of every run. Merge and shorten entries; no run log -- the single
-'Last run' line only. Bundle mechanics you learned belong in the Environment
+start of every run. Merge and shorten entries. No run log, only the single
+'Last run' line. Bundle mechanics you learned belong in the Environment
 section of the notes, or better, propose them to the user for the brief.
 
 ## Clock
 
 Started at $(date +%H:%M). You are killed at $(date -v+"${timeout_min}"M +%H:%M),
 and anything unsaved is lost. Check \`date\` against the bundle's generation
-time; do not wait for data that will not come.
+time. Do not wait for data that will not come.
 
 Keep a draft of the report, in the same final format, in \`${draft}\`.
 Update it after each pass over the bundle. If you are killed, the draft is
