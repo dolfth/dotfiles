@@ -185,13 +185,9 @@ fi
 
 ##### Firewall ################################################################
 #
-# Block unsolicited inbound connections; stealth mode ignores probes.
-
-sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
-sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on >/dev/null
-
-# Block ALL inbound (breaks file sharing, AirDrop, SSH):
-# sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setblockall on >/dev/null
+# Declared, not scripted: [bootstrap.macos.firewall] in mise.toml (state on,
+# stealth on) converges through `mise bootstrap firewall`. Keep block_all out
+# of that declaration -- it cuts SSH, and mise refuses it over an SSH session.
 
 ##### MagicDNS in /etc/resolv.conf ############################################
 #
@@ -213,24 +209,23 @@ fi
 
 ##### Power management ########################################################
 #
-# By the host module's KIND (laptop | desktop); unknown hosts get the laptop
-# profile.
+# The pmset -a values are declared -- gza's profile lives in
+# [bootstrap.settings.macos.power] and the bootstrap macos-defaults step
+# writes the diff. What is left here is what that form cannot express. By the
+# host module's KIND (laptop | desktop); unknown hosts get the laptop profile.
 
 case "${KIND:-laptop}" in
   desktop)
-    # Always-on desktop: only the display sleeps; no standby, hibernation, Power
-    # Nap or Low Power Mode; autorestart after a power cut.
-    sudo pmset -a sleep 0 disksleep 0 standby 0 hibernatemode 0 \
-      powernap 0 lowpowermode 0 displaysleep 15 autorestart 1 \
-      womp 1 tcpkeepalive 1
     # "Start up when power is connected" (macOS 26.5+, recent Macs only, pmset
-    # the only scripted way); unsupported hosts reject the key, so warn.
+    # the only scripted way). Not a -a setting: probed without it, so a host
+    # that rejects the key warns instead of failing the bootstrap.
     if ! sudo pmset autorestartatconnect 1; then
       echo "  'Start up when power is connected' unavailable here (needs Mac mini 2024+ / Mac Studio 2025+ / iMac 2024+ on macOS 26.5+): set it in System Settings > Energy"
     fi
     ;;
   *)
-    # Laptop: sleep when idle, sooner on battery than on AC.
+    # Laptop: sleep when idle, sooner on battery than on AC. The -b/-c split
+    # is why this stays scripted: mise's power section is pmset -a only.
     sudo pmset -b sleep 5 displaysleep 5 disksleep 10 standby 1 powernap 0
     sudo pmset -c sleep 10 displaysleep 10 disksleep 10 powernap 0
     ;;
@@ -262,31 +257,11 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
 
   ##### GPU wired memory ######################################################
   #
-  # The GPU-wired cap sets the model size the pool can load; a cap near RAM
-  # freezes the machine when the pool fills. The sysctl resets at boot.
-  W="${WIRED_LIMIT_MB:?WIRED_LIMIT_MB is not set; add it to the gza module}"
-  WIRED="sysctl -w iogpu.wired_limit_mb=${W}"
-  sudo tee /Library/LaunchDaemons/dev.mise.wired-limit.plist >/dev/null <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>dev.mise.wired-limit</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/sh</string>
-    <string>-c</string>
-    <string>$WIRED</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-EOF
-  sudo launchctl bootout system/dev.mise.wired-limit 2>/dev/null || true
-  sudo launchctl bootstrap system /Library/LaunchDaemons/dev.mise.wired-limit.plist 2>/dev/null || true
-  sudo sh -c "$WIRED" >/dev/null
+  # Declared, not scripted: [bootstrap.macos.launchd.daemons.wired-limit] in
+  # the gza module owns /Library/LaunchDaemons/dev.mise.wired-limit.plist --
+  # same label, mise-managed. `mise bootstrap macos launchd-daemons apply`
+  # takes the heredoc-written file over on its first run; the cap value lives
+  # in WIRED_LIMIT_MB. One manager only: do not re-add a sudo tee here.
 
   ##### Screen Sharing ########################################################
   #

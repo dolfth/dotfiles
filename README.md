@@ -149,9 +149,9 @@ then runs the full `mise bootstrap` there.
 
 | File | Loads when | Holds |
 |---|---|---|
-| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pinned release versions the fetching tasks and pin-check read, macOS defaults, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and pin-check LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
+| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pinned release versions the fetching tasks and pin-check read, macOS defaults, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and pin-check LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
-| `mise.gza.toml` | `gza` selected | the desktop: the llama-swap and omlx LaunchAgents plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini pref |
+| `mise.gza.toml` | `gza` selected | the desktop: the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini pref |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]`; the pre-packages hook writes it on a fresh checkout |
 | `Brewfile` | brew-bundle task | the brew formulae, casks, and App Store apps both Macs share |
 | `Brewfile.gza` | brew-bundle task, gza | the additional desktop packages: omlx + splash + llama-swap + herdr + nono |
@@ -235,7 +235,7 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
 | `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--12 list in the script's header): pinned raw binary, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local`/`nwa` state trees seeded. `dev-agents check` is the sudo-free half; the install needs a TTY |
-| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, the Bluetooth menu item, hostname, firewall, the tailnet resolvers in resolv.conf, Touch ID, power, the update policy, the FileVault check; the desktop adds the GPU wired-limit daemon, Screen Sharing and Remote Login. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
+| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, the Bluetooth menu item, hostname, the tailnet resolvers in resolv.conf, Touch ID, the power settings pmset cannot declare (`autorestartatconnect`, the laptop battery/AC split), the update policy, the FileVault check; the desktop adds Screen Sharing and Remote Login. Firewall, the wired-limit daemon and the desktop power profile are bootstrap declarations now. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
 | `apple-intelligence` | final | pared: every feature off (Siri included), the managed profile kept installed (one System Settings click), downloaded models removed. Apple-silicon macOS 27+ only |
 | `finder-favorites` | final | sidebar Favorites := exactly the visible `$HOME` directories; Finder stores them as an LSSharedFileList archive, so the task writes through that API -- no-interaction flags, 90 s watchdog, a converged list is a no-op |
 | `inventory` | manual (Macs) | the diffable manifest of this Mac's app state, each line annotated with its owner (`repo`, `brew:<token>`, `sync`, `?`); the diff of the two Macs is the transfer backlog. Refuses inside the omp sandbox -- run it in a terminal |
@@ -273,8 +273,9 @@ models resident. The 27B is on 127.0.0.1:8000, the Flash-Next on
 running engine, loads the requested one, then answers. The engines
 bind loopback; only llama-swap faces the tailnet.
 
-The GPU wired-memory limit (the 96 GiB fuse system-check installs)
-makes the pool single-tenant. Loading two OOM-crash each
+The GPU wired-memory limit (the 96 GiB fuse, declared as the
+`wired-limit` LaunchDaemon in `mise.gza.toml`) makes the pool
+single-tenant. Loading two OOM-crash each
 other's Metal clients. 
 
 omlx (port 8080) is installed and declared with RunAtLoad off, but it
