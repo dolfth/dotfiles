@@ -38,13 +38,17 @@ stderr_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 kickstart = true
 # A reload of this job (any change to this section, or --force-restart)
 # kills in-flight inference; wait for the pool to drain first. The check
-# reads GET /api/events, whose first message is the in-flight snapshot:
-# "requests":[] (SSE-escaped) is the idle proof -- /api/.../running is
-# not: a preloaded engine is resident while idle. 30 m covers one long
-# agentic generation; on timeout the old definition stays (skip) and the
-# next apply retries. The pool's key is read at check time, not rendered
-# into the config.
-restart_when = { run = 'curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events | grep -q -F "\\\"requests\\\":[]"', timeout = "30m", on_timeout = "skip" }
+# reads GET /api/events, whose first inflight message is the snapshot:
+# idle is {"operation":"snapshot"} ALONE -- an empty requests array is
+# dropped by omitempty, only a busy snapshot carries "requests":[...].
+# So: snapshot seen (stream and auth worked) and no "requests" anywhere
+# in the window. /api models running are not the signal: a preloaded
+# engine is resident while idle. A request that arrives between snapshot
+# and reload is not caught -- same window mise's own pgrep example has.
+# 30 m covers one long agentic generation; on timeout the old definition
+# stays (skip) and the next apply retries. Key read at check time, not
+# rendered into the config.
+restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
 
 [bootstrap.macos.launchd.agents.omlx]
 program = "{{ system_brew_prefix }}/opt/omlx/bin/omlx"
