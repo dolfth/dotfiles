@@ -27,6 +27,7 @@ ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza
+sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBKtQmypc3LsTzpN/AdUCxBMK+VQdqaQTz9HJBNtu8KoY50kFCz43kl0qbIgviSj1P/ICoMebH7oyiAo81kI460YAAAAEc3NoOg== gza
 """
 
 # A launchd job inherits exactly this PATH, and no other directory.
@@ -163,7 +164,7 @@ stealth_mode = true
 mode = "exact"
 keys = [
   "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca",
-  "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza",
+  "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBKtQmypc3LsTzpN/AdUCxBMK+VQdqaQTz9HJBNtu8KoY50kFCz43kl0qbIgviSj1P/ICoMebH7oyiAo81kI460YAAAAEc3NoOg== gza",
 ]
 
 [bootstrap.hooks]
