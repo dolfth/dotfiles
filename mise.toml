@@ -113,64 +113,56 @@ adopt = true
 "mas:1289583905" = "latest"
 "mas:6745342698" = "latest"
 
-[dotfiles]
-"~/.config/git/config" = "git/config"
-"~/.config/git/allowed_signers" = { source = "git/allowed_signers.tera", mode = "template" }
-# ~/.gitconfig overrides ~/.config/git/config, so this entry keeps it away.
-"~/.gitconfig" = { mode = "absent" }
-
-# A copy, not a symlink. mise writes its managed activation block into the
-# file, and a symlink sends that edit into the tracked file.
-"~/.config/fish/config.fish" = { source = "fish/config.fish", mode = "copy" }
-# The mise activation block. mise writes it as a dotfiles edit, so
-# `mise dot diff` stays clean. Interactive shells get full activation, other
-# shells get the shims. The static PATH lines of the file come first, so the
-# block finds `mise`.
-"~/.config/fish/config.fish/activate" = { block = """
-if status is-interactive
-    mise activate fish | source
-else
-    mise activate fish --shims | source
-end
-""" }
-
-"~/.config/starship.toml" = { source = "starship.toml.tera", mode = "template" }
-"~/.config/ghostty/config" = "ghostty/config"
-"~/.config/aerospace/aerospace.toml/pinned" = { source = "aerospace/aerospace.toml", merge = true }
-"~/.zshenv" = { source = "zshenv", mode = "copy" }
-"~/.zshrc" = { source = "zshrc", mode = "copy" }
-"~/.ssh/config" = { source = "ssh_config", mode = "copy", permissions = "0600" }
-"~/.config/fish/functions/up.fish" = "fish/functions/up.fish"
-"~/.config/fish/functions/mkd.fish" = "fish/functions/mkd.fish"
-"~/.config/fish/functions/tstat.fish" = "fish/functions/tstat.fish"
-"~/.config/fish/functions/port.fish" = "fish/functions/port.fish"
-"~/.config/linearmouse/linearmouse.json/initial" = { source = "linearmouse.json", merge = "missing" }
-"~/Library/Application Support/com.pais.handy/settings_store.json" = { source = "handy/settings_store.json" }
-
-[settings]
-# mise refuses tasks from an untrusted config, and trust is per machine.
-# This entry travels with the checkout.
-trusted_config_paths = ["~/.config/mise"]
-
-# Installs belong to the bootstrap packages phase. A task run must not
-# reach the network first, so the config gate stays offline.
-auto_install = false
-
-# Keep each task's last full output for `mise tasks log NAME`.
-task.logs = true
-
-# A shim call from a fresh clone (a herdr worktree, an editor, an agent)
-# warns and runs with the rest of the config instead of failing. Nothing
-# from the untrusted file applies, not its tool versions and not its
-# [env]. Trust still gates the tasks and hooks of that file.
-shims.untrusted_config = "skip"
-
 [bootstrap.macos]
 # On a fresh machine, mise installs the missing Command Line Tools before
 # the system packages. softwareupdate runs as root, so no GUI dialog opens,
 # and a bootstrap over SSH completes. `mise bootstrap macos
 # command-line-tools apply` does the same job alone.
 command_line_tools = true
+
+# launchd carries the sync, because mise 2026.10.15 renders no user-service
+# values.
+[bootstrap.macos.launchd.agents.syncthing]
+program = "{{ system_brew_prefix }}/opt/syncthing/bin/syncthing"
+args = ["serve", "--no-browser", "--no-restart"]
+run_at_load = true
+keep_alive_on_failure = true
+working_directory = "{{ env.HOME }}"
+stdout_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
+kickstart = true
+
+# The macsys app creates its login item only from the menu, and its CLI has
+# no flag for it. -g keeps the window back at login. open exits when the app
+# runs, so the job ends at once. kickstart makes every bootstrap start the
+# app. Tailscale SSH and the nwa work depend on it.
+[bootstrap.macos.launchd.agents.tailscale]
+program = "/usr/bin/open"
+args = ["-g", "-a", "Tailscale"]
+run_at_load = true
+working_directory = "{{ env.HOME }}"
+stdout_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
+kickstart = true
+
+# Calendar clocks only: the check task counts the age of this log, so no
+# login or bootstrap may start the job off-schedule. The cwd must be the
+# repo, or mise finds no tasks. stdout stays out of the summary log.
+# The weekly supply-chain pulse (mise-tasks/audit): available updates and
+# known vulnerabilities for every mise tool. One dated line per run in
+# ~/Library/Logs/audit.log, whose age check part 4 reads as the agent's
+# liveness.
+[bootstrap.macos.launchd.agents.audit]
+program = "{{ system_brew_prefix }}/bin/mise"
+args = ["run", "audit"]
+working_directory = "{{ env.HOME }}/.config/mise"
+start_calendar_interval = [{ weekday = 3, hour = 9, minute = 30 }]
+process_type = "Background"
+environment = { "PATH" = "{{ vars.launchd_path }}" }
+stdout_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
+run_at_load = false
+kickstart = false
 
 # state and stealth_mode together keep SSH working. block_all or
 # allow_signed=false cuts SSH, so mise refuses them over an SSH session.
@@ -239,50 +231,6 @@ resolve_mise
 # check runs last. Its file-diff test proves this run converged.
 mise run herdr-plugins && mise run vscode-extensions && mise run dev-agents && mise run system-check && mise run apple-intelligence && mise run finder-favorites && mise run check
 """
-
-# launchd carries the sync, because mise 2026.10.15 renders no user-service
-# values.
-[bootstrap.macos.launchd.agents.syncthing]
-program = "{{ system_brew_prefix }}/opt/syncthing/bin/syncthing"
-args = ["serve", "--no-browser", "--no-restart"]
-run_at_load = true
-keep_alive_on_failure = true
-working_directory = "{{ env.HOME }}"
-stdout_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
-kickstart = true
-
-# The macsys app creates its login item only from the menu, and its CLI has
-# no flag for it. -g keeps the window back at login. open exits when the app
-# runs, so the job ends at once. kickstart makes every bootstrap start the
-# app. Tailscale SSH and the nwa work depend on it.
-[bootstrap.macos.launchd.agents.tailscale]
-program = "/usr/bin/open"
-args = ["-g", "-a", "Tailscale"]
-run_at_load = true
-working_directory = "{{ env.HOME }}"
-stdout_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
-kickstart = true
-
-# Calendar clocks only: the check task counts the age of this log, so no
-# login or bootstrap may start the job off-schedule. The cwd must be the
-# repo, or mise finds no tasks. stdout stays out of the summary log.
-# The weekly supply-chain pulse (mise-tasks/audit): available updates and
-# known vulnerabilities for every mise tool. One dated line per run in
-# ~/Library/Logs/audit.log, whose age check part 4 reads as the agent's
-# liveness.
-[bootstrap.macos.launchd.agents.audit]
-program = "{{ system_brew_prefix }}/bin/mise"
-args = ["run", "audit"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ weekday = 3, hour = 9, minute = 30 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
-run_at_load = false
-kickstart = false
 
 ##### macOS defaults #####
 #
@@ -511,3 +459,55 @@ tags = ["mac"]
 [bootstrap.remote.hosts.gza]
 host = "gza.foxhound-insen.ts.net"
 tags = ["mac"]
+
+[dotfiles]
+"~/.config/git/config" = "git/config"
+"~/.config/git/allowed_signers" = { source = "git/allowed_signers.tera", mode = "template" }
+# ~/.gitconfig overrides ~/.config/git/config, so this entry keeps it away.
+"~/.gitconfig" = { mode = "absent" }
+
+# A copy, not a symlink. mise writes its managed activation block into the
+# file, and a symlink sends that edit into the tracked file.
+"~/.config/fish/config.fish" = { source = "fish/config.fish", mode = "copy" }
+# The mise activation block. mise writes it as a dotfiles edit, so
+# `mise dot diff` stays clean. Interactive shells get full activation, other
+# shells get the shims. The static PATH lines of the file come first, so the
+# block finds `mise`.
+"~/.config/fish/config.fish/activate" = { block = """
+if status is-interactive
+    mise activate fish | source
+else
+    mise activate fish --shims | source
+end
+""" }
+
+"~/.config/starship.toml" = { source = "starship.toml.tera", mode = "template" }
+"~/.config/ghostty/config" = "ghostty/config"
+"~/.config/aerospace/aerospace.toml/pinned" = { source = "aerospace/aerospace.toml", merge = true }
+"~/.zshenv" = { source = "zshenv", mode = "copy" }
+"~/.zshrc" = { source = "zshrc", mode = "copy" }
+"~/.ssh/config" = { source = "ssh_config", mode = "copy", permissions = "0600" }
+"~/.config/fish/functions/up.fish" = "fish/functions/up.fish"
+"~/.config/fish/functions/mkd.fish" = "fish/functions/mkd.fish"
+"~/.config/fish/functions/tstat.fish" = "fish/functions/tstat.fish"
+"~/.config/fish/functions/port.fish" = "fish/functions/port.fish"
+"~/.config/linearmouse/linearmouse.json/initial" = { source = "linearmouse.json", merge = "missing" }
+"~/Library/Application Support/com.pais.handy/settings_store.json" = { source = "handy/settings_store.json" }
+
+[settings]
+# mise refuses tasks from an untrusted config, and trust is per machine.
+# This entry travels with the checkout.
+trusted_config_paths = ["~/.config/mise"]
+
+# Installs belong to the bootstrap packages phase. A task run must not
+# reach the network first, so the config gate stays offline.
+auto_install = false
+
+# Keep each task's last full output for `mise tasks log NAME`.
+task.logs = true
+
+# A shim call from a fresh clone (a herdr worktree, an editor, an agent)
+# warns and runs with the rest of the config instead of failing. Nothing
+# from the untrusted file applies, not its tool versions and not its
+# [env]. Trust still gates the tasks and hooks of that file.
+shims.untrusted_config = "skip"
