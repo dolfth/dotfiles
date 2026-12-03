@@ -1,11 +1,9 @@
 # dotfiles
 
-Two Macs, configured by [mise](https://mise.jdx.dev) from this repo:
+Two repo configures two Macs with [mise](https://mise.jdx.dev):
 
-| Host | OS | What it is |
-|---|---|---|
-| `mca` | macOS | laptop |
-| `gza` | macOS | desktop: for dev and local ai |
+- `mca`, a laptop
+- `gza`, a desktop for development and local ai.
 
 This repo is checked out as `~/.config/mise`, which is where mise reads
 its global config.
@@ -21,36 +19,31 @@ its global config.
 must also already be in the purchase history.
 
 ```bash
-# 1. Install Command Line Tools for git and Homebrew. Over SSH there is
-#    no dialog to click: install mise first (curl mise.run), then run
-#    `sudo mise bootstrap macos command-line-tools apply` instead. The
-#    bootstrap installs them too (command_line_tools in mise.toml).
-xcode-select --install
-
-# 2. Secure Enclave identity for this machine, then its ssh handle in
-#    ~/.ssh. The provider makes ssh and ssh-keygen talk to the chip, not a
-#    USB reader. -t bio asks Touch ID per signature: fine on a laptop, wrong
-#    for unattended jobs. The PIN prompt: press Enter (empty).
+# 1. Secure Enclave identity for this machine, then its ssh handle in
+#    ~/.ssh. The provider makes ssh and ssh-keygen talk to the chip.
+#    -t bio asks Touch ID per signature: fine on a laptop, wrong for
+#    unattended jobs. The PIN prompt: press Enter (empty).
 sc_auth create-ctk-identity -l gza -k p-256-ne -t none
 export SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib
 cd ~/.ssh && ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ''
 mv id_ecdsa_sk_rk_gza id_ecdsa_sk && mv id_ecdsa_sk_rk_gza.pub id_ecdsa_sk.pub
 ssh-keygen -q -c -C gza -f id_ecdsa_sk
 
-# 3. Paste the key under GitHub → Settings → SSH and GPG keys
+# 2. Paste the key under GitHub → Settings → SSH and GPG keys
 pbcopy < ~/.ssh/id_ecdsa_sk.pub
 
-# 4. Check if the key is working
+# 3. Check if the key is working
 ssh -T git@github.com
 
-# 5. Install Homebrew from the official installer and run the
-#    installer's "Next steps"
+# 4. Install Homebrew from the official installer and run the
+#    installer's "Next steps". The installer installs the Command Line
+#    Tools first when they are missing.
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# 6. Install mise
+# 5. Install mise
 brew install mise
 
-# 7. Bootstrap the machine; -E names the environment, the machine
+# 6. Bootstrap the machine; -E names the environment, the machine
 #    name, so mise loads mise.<ENV>.toml; --save-env records the
 #    selection in miserc.local.toml
 mise bootstrap --adopt 'git@github.com:dolfth/dotfiles.git?ref=main' -E gza --save-env
@@ -60,8 +53,7 @@ The last step clones the repo into `~/.config/mise` and runs the
 bootstrap: the Command Line Tools when missing, then packages
 (`brew bundle` over the Brewfiles), dotfiles, the
 system settings, the launchd agents, the vscodium extensions, and, on
-gza, the herdr extensions and the omp sandbox. Finally the Apple
-Intelligence removal on both.
+gza, the herdr extensions and the omp sandbox.
 
 Three things need a user present at the Mac:
 
@@ -72,28 +64,25 @@ Three things need a user present at the Mac:
 - Tick "Start at Login" in LinearMouse -- a UI-only toggle; the system
   check reminds while it is unticked.
 
-The traps worth knowing before you debug a half-configured box (env
-selection, the version floor, machine replacement):
-the Pitfalls section at the end.
-
 ## SSH between hosts
 
-The Mac keys are Secure Enclave identities: the private half never leaves
+The Mac keys are Secure Enclave identities. The private key never leaves
 the chip, `~/.ssh/id_ecdsa_sk` is a handle and `SSH_SK_PROVIDER` (zshenv,
 config.fish, the ssh-carrying plist) points ssh at it. The key has no
-backup by design; losing the handle costs nothing, a dead Mac means a new
-identity and a key rotation (see Pitfalls). The main module renders the
-`login_keys` var to `~/.ssh/authorized_keys`
-on both Macs: the two Mac keys. Any Mac can `ssh <host>.<tailnet>`
-passwordless, from anywhere in the fleet. nwa is a leaf: it accepts the
-Mac keys, but its own key is in no Mac's list, so owning nwa owns only
-nwa. The three-host signing list is `vars.ssh_keys`, governing commit
-verification (`allowed_signers`), never login. The account page
-<https://github.com/dolfth.keys> holds the Mac keys only: nwa's key
-sits on the repos it pulls as a read-only deploy key, it cannot write
-anywhere. To retire a machine, drop its key from the account or deploy
-keys and from the vars. Keys added by hand on a host do not survive
-the next bootstrap.
+backup by design. A dead machine means a new identity and a key rotation
+(see Known problems).
+
+The `[bootstrap.ssh.authorized_keys.dolf]` table in `mise.toml` lists
+the keys. `mise bootstrap` writes those to `~/.ssh/authorized_keys` in
+`exact` mode.
+
+Over SSH, mise refuses an apply that would drop the session key.
+`mise bootstrap ssh apply --dry-run` lists every key it would remove, by
+fingerprint, and shows the diff. The signing list is `vars.ssh_keys`,
+governing commit verification (`allowed_signers`). Put a rotated Mac
+key into the `keys` list and into `vars.ssh_keys`. To retire a machine,
+drop its key from the table, from `vars.ssh_keys`, and from the account
+or deploy keys. Keys added by hand do not survive the next bootstrap.
 
 The NixOS server nwa is not bootstrapped from this repo. Its flake owns
 authorized_keys. It runs Tailscale SSH, whose first connection from a
@@ -118,10 +107,8 @@ mise dot status
 git commit -am "…"; git push
 ```
 
-Edit a template: preview with `mise dot diff`, re-render with
-`mise dot apply`. To audit coverage, `mise dot files <path>` shows
-per-file state `tracked`/`excluded`/`omitted`/`untracked`/`partial` and
-why.
+To audit coverage, `mise dot files <path>` shows per-file state
+`tracked`/`excluded`/`omitted`/`untracked`/`partial` and why.
 
 `mise bootstrap --update` fast-forwards `~/.config/mise` with
 `git pull --ff-only` and re-runs the whole bootstrap from the new
@@ -152,19 +139,11 @@ then runs the full `mise bootstrap` there.
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pinned release versions the fetching tasks and pin-check read, macOS defaults, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and pin-check LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
 | `mise.gza.toml` | `gza` selected | the desktop: the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini pref |
-| `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]`; the pre-packages hook writes it on a fresh checkout |
+| `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
 | `Brewfile` | brew-bundle task | the brew formulae, casks, and App Store apps both Macs share |
 | `Brewfile.gza` | brew-bundle task, gza | the additional desktop packages: omlx + splash + llama-swap + herdr + nono |
 
-The selection in `miserc.local.toml` names this machine's module, 
-everything else is shared by both Macs.
-
-`brew bundle` (the brew-bundle task) just installs what is missing. 
-Upgrades are done by the function `up`.
-
-Homebrew installs the tapped servers mise cannot reach: omlx, splash
-and llama-swap (mise's formula shim lacks their taps' brew DSL, and
-resolution is all-or-nothing per batch). The dotfiles, tasks and hooks,
+Homebrew installs the tapped servers. The dotfiles, tasks and hooks,
 launchd agents and macOS defaults are mise's. omp, LuxMini and pared
 (the Apple Intelligence removal) fit neither ecosystem: no formula, no
 mise backend, so their respective tasks installs their pinned,
@@ -178,7 +157,6 @@ the DMG, apple-intelligence the tarball.
 | `zshenv` | `~/.zshenv` | copy | the brew PATH, `$EDITOR` and the `SSH_SK_PROVIDER` export for `$SHELL -c` child shells where mosh's ssh finds `mosh-server` |
 | `zshrc` | `~/.zshrc` | copy | starts fish |
 | `ssh_config` | `~/.ssh/config` | copy 0600 | a symlink would expose the repo file's permissions to ssh |
-| `ssh/authorized_keys.tera` | `~/.ssh/authorized_keys` | render 0600 | the `ssh_keys` var; hand-added keys need to go into the var |
 | `fish/config.fish` | `~/.config/fish/config.fish` | symlink | the mise activation block and the interactive shell's `SSH_SK_PROVIDER` |
 | `fish/functions/*.fish` | `~/.config/fish/functions/` | symlink | `up` for upgrades, `mkd` for new directory, `tstat` for tailnet peers, `port` for holder of a port |
 | `starship.toml.tera` | `~/.config/starship.toml` | render | per-host accent and icon from the vars |
@@ -246,12 +224,11 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | `nwa-health` | daily agents (gza) | probes nwa from gza over Tailscale SSH, read-only (brief: `agent-jobs/nwa-health.md`); the probes are scripted ssh in the task, the model writes notes and report from the bundle only -- supervised, ssh denied, empty allow-list. `mise run nwa-health seed` copies the notes from nwa |
 
 Tasks run on every `mise bootstrap`. The macOS-only tasks carry the
-`macos` tag and the gza agent jobs carry `gza` (mise >= 2026.11.2), 
-so a group can be selected explicitly -- `mise run --tag macos`, 
-`mise tasks ls --tag gza`. `--output summary` collapses a
-multi-task run to one line per pass; with `task.logs = true`
-(mise >= 2026.11.3) a failed task's full output is kept for
-`mise tasks log NAME`. 
+`macos` tag and the gza agent jobs carry `gza`, so a group can be
+selected explicitly -- `mise run --tag macos`, `mise tasks ls --tag
+gza`. `--output summary` collapses a multi-task run to one line per
+pass; with `task.logs = true` a failed task's full output is kept for
+`mise tasks log NAME`.
 
 The pre-packages hook opens with a config gate:
 `mise env` over the loaded config, failing the run when the config does
@@ -264,54 +241,42 @@ the tailnet domain, which the tasks read from the resolver Tailscale
 installs (`scutil --dns`). A job missing its value skips and says so in
 the heartbeat.
 
-# Desktop services (gza)
+## Desktop services (gza)
 
-`llama-swap` (port 9292) is the inference proxy. Its 
-LaunchAgent keeps one of the two splash servers for the two Qwen3.8
-models resident. The 27B is on 127.0.0.1:8000, the Flash-Next on 
-127.0.0.1:8100. A request naming the other model ID stops the
-running engine, loads the requested one, then answers. The engines
-bind loopback; only llama-swap faces the tailnet.
+`llama-swap` (port 9292) is the inference proxy. Its LaunchAgent keeps
+one of the two splash servers for the two Qwen3.8 models resident. The
+27B is on 127.0.0.1:8000, the Flash-Next on 127.0.0.1:8100. A request
+naming the other model ID stops the running engine, loads the requested
+one, then answers. The engines bind loopback; only llama-swap faces the
+tailnet.
 
 The GPU wired-memory limit (the 96 GiB fuse, declared as the
 `wired-limit` LaunchDaemon in `mise.gza.toml`) makes the pool
-single-tenant. Loading two OOM-crash each
-other's Metal clients. 
+single-tenant. Loading two OOM-crash each other's Metal clients.
 
-omlx (port 8080) is installed and declared with RunAtLoad off, but it
-is out of the pool. There is no omlx provider in 
-`omp/agent/models.yml.tera` but manually starting omlx beside a loaded
-engine breaks the single-tenant rule. 
+omlx (port 8080) is installed with RunAtLoad off and stays out of the
+pool: starting it beside a loaded engine breaks the single-tenant rule.
 
-Bootstrap task restarts a dead llama-swap on every run and seeds the 
+Bootstrap task restarts a dead llama-swap on every run and seeds the
 API key in `~/.config/llama-swap/api_key`, outside this repo. Upgrading
 with `up` restarts llama-swap when the llama-swap or splash keg moves.
-Logs: `~/Library/Logs/omlx.log` and `~/Library/Logs/llama-swap.log`;
+Logs: `~/Library/Logs/omlx.log` and `~/Library/Logs/llama-swap.log`.
 
 The same box hosts the scheduled omp agent jobs: `ha-monitor` (04:38,
 reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
 `nwa-health` (06:13, reported 12:03, probing nwa over Tailscale SSH).
 
-## Pitfalls
+## Known problems
 
-Known traps. Each is cheap to hit and expensive to diagnose.
-
-- `-E <name>` reaches that one command; `--save-env` is what writes it
-  to `miserc.local.toml` for every later mise command. Without `-E`
-  the hook, on a fresh checkout, selects the module matching the
-  machine's hostname, or leaves the selection empty and prints the
-  available names; a re-run of the bootstrap loads whatever the file
-  now says.
+- Setting `-E <name>` sets the environment for that one command.
+  `--save-env` is what writes it to `miserc.local.toml` for every later
+  mise command. Without `-E` the hook, on a fresh checkout, selects the
+  module matching the machine's hostname, or leaves the selection empty
+  and prints the available names; a re-run of the bootstrap loads
+  whatever the file now says.
 - mise reads `miserc.local.toml` only from `~/.config/mise/`. A copy one
   level up is silently ignored: the vars fall back to the base values and
   the host module's dotfiles never deploy.
-- The cwd trap is gone on mise 2026.11.8: from the home directory the
-  vars come from the host module (checked with `mise vars`). mise once
-  honored the selection only inside `~/.config/mise` and fell back to
-  the base values outside it -- the fallback host icon, the FQDN
-  `omp_base` -- which a plain `ssh host mise ...` (cwd = home) hit.
-- A mise below the `min_version` floor in `mise.toml` refuses every
-  command with an upgrade hint. `brew upgrade mise` and re-run.
 - Do not `chsh` to fish. `~/.zshrc` starts fish for interactive sessions,
   so `$SHELL` stays POSIX for software that runs `$SHELL -c '...'`.
 - `No FIDO SecurityKeyProvider specified` (or a signature that will not
@@ -329,22 +294,14 @@ Known traps. Each is cheap to hit and expensive to diagnose.
   identities. Behavior past expiry is untested; renew the certificate in
   place with `sc_auth create-ctk-csr` + sign + `import-ctk-certificate`, or
   create a fresh identity and rotate it like a replaced machine.
-
-Replacing a machine under the same hostname: take the old box off the
-tailnet first -- power it off or have it leave -- *before* step 5. The
-system-check task sets the hostname and the agents register under it, so
-two live `gza`s split MagicDNS. Then swap the key: a fresh identity and
-handle per bootstrap steps 2 and 3 (the old key dies with the old chip, it
-has no backup), the new `~/.ssh/id_ecdsa_sk.pub` goes into `vars.ssh_keys`
-and `vars.login_keys` (`mise.toml`) and onto <https://github.com/dolfth.keys>,
-and the old key comes out of both. Tailscale SSH asks approval for the new
-key once -- approve it persistently or the probes hang. nwa's key belongs in
-`ssh_keys` only: never in `login_keys`, never on the account, only on its
-repos as a read-only deploy key. Commits signed by an unlisted key fail
-verification on the other hosts.
-
-If `mise bootstrap` refuses to run the `bootstrap` task as "not
-trusted": the checkout predates the `trusted_config_paths` entry in
-`mise.toml`. `git pull` and re-run, or record the checkout locally with
-`mise trust mise-tasks/bootstrap` (plain `mise trust ~/.config/mise`
-normalizes to the already-trusted home and records nothing).
+- To replace a machine under the same hostname, take the old box off
+  the tailnet first, *before* step 4. The system-check task sets the
+  hostname and the agents register under it, so two live `gza`s split
+  MagicDNS. Then swap the key: a fresh identity and handle per bootstrap
+  steps 1 and 2, the new `~/.ssh/id_ecdsa_sk.pub` goes into the `keys` list of
+  `[bootstrap.ssh.authorized_keys.dolf]` in `mise.toml`. Tailscale SSH
+  asks approval for the new key once -- approve it persistently or the
+  probes hang. nwa's key belongs in `ssh_keys` only: never in the
+  `keys` list, never on the account, only on its repos as a read-only
+  deploy key. Commits signed by an unlisted key fail verification on
+  the other hosts.
