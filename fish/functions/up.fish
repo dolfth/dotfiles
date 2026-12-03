@@ -26,7 +26,11 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise pack
     # decides which version is current. macos-app stays out: its upgrade
     # installs the declared version over a newer Sparkle bundle.
     mise bootstrap packages upgrade --manager brew
-    mise bootstrap packages upgrade --manager brew-cask
+
+    # mise leaves brew-managed casks alone: installed and managed by
+    # Homebrew, leaving unchanged. brew upgrades them; brew owns the
+    # receipts for all of them.
+    brew update; and brew upgrade --cask
 
     # App Store auto-updates are off (com.apple.commerce AutoUpdate).
     type -q mas; and mise bootstrap packages upgrade --manager mas

@@ -32,9 +32,12 @@ KIND = "desktop"
 "jundot/omlx" = "https://github.com/jundot/omlx"
 
 [bootstrap.packages]
-"brew:omlx" = "latest"
-"brew:splash" = "latest"
-"brew:llama-swap" = "latest"
+# A bare name resolves against the official Homebrew index, and the index
+# answers 404 for a tap formula: up failed on llama-swap. The three server
+# formulae carry their full user/tap/name. herdr and nono are official.
+"brew:jundot/omlx/omlx" = "latest"
+"brew:incoai/tap/splash" = "latest"
+"brew:mostlygeek/llama-swap/llama-swap" = "latest"
 "brew:herdr" = "latest"
 "brew:nono" = "latest"
 
