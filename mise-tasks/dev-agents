@@ -72,6 +72,13 @@ fi
 
 fail() { echo "dev-agents check: $*" >&2; exit 1; }
 
+# nono may print an update-nudge block before the verdict (0.82.0 does).
+# The verdict is the answer: keep everything from the first DENIED or
+# ALLOWED line on, so the case matches below see a clean start.
+nono_why() {
+  nono why "$@" 2>&1 | awk '/^(DENIED|ALLOWED)/{f=1} f'
+}
+
 # vars.omp_base, the same value models.yml.tera uses.
 omp_base() {
   local base
@@ -125,13 +132,13 @@ check() {
   # No `| head -1` here. An early exit sends SIGPIPE to nono, and pipefail
   # turns that into exit 141.
   local why
-  why=$(nono why --profile "$profile_src" --unix-socket "$HOME/.config/herdr/sessions/check/herdr.sock" 2>&1 || true)
+  why=$(nono_why --profile "$profile_src" --unix-socket "$HOME/.config/herdr/sessions/check/herdr.sock" 2>&1 || true)
   case "$why" in DENIED*) ;; *) fail "nono why: herdr socket not denied (${why:-no output})" ;; esac
 
   # Rule 7: default-deny keeps Documents closed. $root is a workdir outside
   # Documents, so a repo moved under Documents fails here.
   local docs_why
-  docs_why=$(nono why --profile "$profile_src" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
+  docs_why=$(nono_why --profile "$profile_src" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
   case "$docs_why" in DENIED*) ;; *) fail "nono why: \$HOME/Documents not denied (${docs_why:-no output})" ;; esac
 
   # Rules 8 and 9: build local-omp's profile here, never store it in the repo
@@ -144,42 +151,42 @@ check() {
   # Rule 8: the model host stays open, and everything on the internet is
   # blocked.
   local net_why remote_why
-  net_why=$(nono why --profile "$gen" --host "$(omp_base)" --port 9292 2>&1 || true)
+  net_why=$(nono_why --profile "$gen" --host "$(omp_base)" --port 9292 2>&1 || true)
   case "$net_why" in ALLOWED*) ;; *) fail "local-omp: model host not reachable (${net_why:-no output})" ;; esac
-  remote_why=$(nono why --profile "$gen" --host api.openai.com 2>&1 || true)
+  remote_why=$(nono_why --profile "$gen" --host api.openai.com 2>&1 || true)
   case "$remote_why" in DENIED*) ;; *) fail "local-omp: remote network not denied (${remote_why:-no output})" ;; esac
 
   # Rule 8, second check: the generated profile must keep Documents closed.
   local local_docs_why
-  local_docs_why=$(nono why --profile "$gen" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
+  local_docs_why=$(nono_why --profile "$gen" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
   case "$local_docs_why" in DENIED*) ;; *) fail "local-omp: \$HOME/Documents not denied (${local_docs_why:-no output})" ;; esac
 
   # Rule 9: the daily sandbox cannot see local state, and local-omp can read
   # its state.
   local state_path="$local_state/agent/memories/mnemopi/mnemopi.db"
   local daily_state_why local_state_why
-  daily_state_why=$(nono why --profile "$profile_src" --workdir "$root" --path "$state_path" 2>&1 || true)
+  daily_state_why=$(nono_why --profile "$profile_src" --workdir "$root" --path "$state_path" 2>&1 || true)
   case "$daily_state_why" in DENIED*) ;; *) fail "daily omp can read local state (${daily_state_why:-no output})" ;; esac
-  local_state_why=$(nono why --profile "$gen" --workdir "$root" --path "$state_path" 2>&1 || true)
+  local_state_why=$(nono_why --profile "$gen" --workdir "$root" --path "$state_path" 2>&1 || true)
   case "$local_state_why" in ALLOWED*) ;; *) fail "local-omp cannot read its own state (${local_state_why:-no output})" ;; esac
 
   # Rule 10: only the daily sandbox can use the shared tsk store.
   local daily_tsk_why local_tsk_why
-  daily_tsk_why=$(nono why --profile "$profile_src" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
+  daily_tsk_why=$(nono_why --profile "$profile_src" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
   case "$daily_tsk_why" in ALLOWED*) ;; *) fail "daily omp cannot reach the tsk store (${daily_tsk_why:-no output})" ;; esac
-  local_tsk_why=$(nono why --profile "$gen" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
+  local_tsk_why=$(nono_why --profile "$gen" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
   case "$local_tsk_why" in DENIED*) ;; *) fail "local-omp can reach the tsk store (${local_tsk_why:-no output})" ;; esac
 
   # Rule 11: the daily sandbox blocks ssh, and no entry point re-allows it.
   # A person who needs ssh runs it attended, outside the sandbox.
   local daily_ssh_why
-  daily_ssh_why=$(nono why --profile "$profile_src" --workdir "$root" --path /usr/bin/ssh 2>&1 || true)
+  daily_ssh_why=$(nono_why --profile "$profile_src" --workdir "$root" --path /usr/bin/ssh 2>&1 || true)
   case "$daily_ssh_why" in DENIED*) ;; *) fail "daily omp can exec ssh (${daily_ssh_why:-no output})" ;; esac
 
   # Rule 6 as nono sees it: extends and groups can add access beyond these
   # lists.
   local key_why
-  key_why=$(nono why --profile "$profile_src" --path "$HOME/.ssh/id_ecdsa_sk" 2>&1 || true)
+  key_why=$(nono_why --profile "$profile_src" --path "$HOME/.ssh/id_ecdsa_sk" 2>&1 || true)
   case "$key_why" in DENIED*) ;; *) fail "nono why: \$HOME/.ssh/id_ecdsa_sk not denied (${key_why:-no output})" ;; esac
 
   # Rules 4, 3, and 2: profile by full path, wrap not run, HERDR_AGENT
