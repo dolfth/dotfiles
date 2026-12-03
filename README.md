@@ -45,6 +45,10 @@ ssh -T git@github.com
 #    (fish: fish_add_path ~/.local/bin), then open a new shell.
 curl -fsSL https://mise.run | sh
 
+#    The installer lets a release age 24 hours before picking it. When
+#    mise.toml's min_version is newer than what landed, close the gap:
+env MISE_MINIMUM_RELEASE_AGE=1h mise self-update
+
 # 6. Bootstrap the machine; -E names the environment, the machine
 #    name, so mise loads mise.<ENV>.toml; --save-env records the
 #    selection in miserc.local.toml

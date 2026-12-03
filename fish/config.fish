@@ -9,8 +9,9 @@ for p in /opt/homebrew /usr/local
         break
     end
 end
-# Put ~/.local/bin on PATH. Appended, not prepended. The Homebrew prefix
-# above sorts ahead of it, so the mise that brew installs is the one found.
+# Put ~/.local/bin on PATH. mise lands here from its own release
+# installer (curl -fsSL https://mise.run | sh); brew no longer owns mise.
+# Appended, not prepended, matching the zsh and login PATH order.
 if test -d $HOME/.local/bin
     set -gx PATH $PATH $HOME/.local/bin
 end
