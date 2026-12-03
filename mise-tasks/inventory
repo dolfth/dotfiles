@@ -46,7 +46,7 @@ mkdir -p "$LIB/Logs"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 : > "$tmp/repo"; : > "$tmp/repo-domains"; : > "$tmp/cask-apps"
-: > "$tmp/brew-bundle"; : > "$tmp/brew-name"; : > "$tmp/shares"
+: > "$tmp/bundle-id"; : > "$tmp/brew-name"; : > "$tmp/shares"
 
 # --- annotation inputs -----------------------------------------------------
 # repo: every [dotfiles] target of the loaded config, expanded.
@@ -79,7 +79,7 @@ while IFS=$'\t' read -r token app; do
   done
   bid=""
   [ -n "$p" ] && bid=$(plutil -extract CFBundleIdentifier raw "$p/Contents/Info.plist" 2>/dev/null || true)
-  [ -n "$bid" ] && printf '%s\t%s\n' "$bid" "$token" >> "$tmp/brew-bundle"
+  [ -n "$bid" ] && printf '%s\t%s\n' "$bid" "$token" >> "$tmp/bundle-id"
   a=${app%.app}; a=${a##*/}
   printf '%s\t%s\n' "$(lc "$a")" "$token" >> "$tmp/brew-name"
 done < "$tmp/cask-apps"
@@ -125,9 +125,9 @@ origin() {
       ;;
   esac
   if [ -n "$path" ] && under_repo "$path"; then printf 'repo'; return; fi
-  tok=$(lookup_in "$domain" "$tmp/brew-bundle")
+  tok=$(lookup_in "$domain" "$tmp/bundle-id")
   [ -z "$tok" ] && tok=$(lookup_in "$(lc "$item")" "$tmp/brew-name")
-  [ -z "$tok" ] && tok=$(lookup_in "${item#group.}" "$tmp/brew-bundle")
+  [ -z "$tok" ] && tok=$(lookup_in "${item#group.}" "$tmp/bundle-id")
   if [ -n "$tok" ]; then printf 'brew:%s' "$tok"; return; fi
   if [ -n "$path" ] && under_share "$path"; then printf 'sync'; return; fi
   printf '?'
