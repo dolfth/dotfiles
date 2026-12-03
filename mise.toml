@@ -44,16 +44,16 @@ launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system
 # it. The asset pattern names the CLI tarball, so the .app zip never wins.
 "github:4evy/pared" = { version = "2.2.0", asset_pattern = "pared-macos-arm64.tar.gz", os = "macos" }
 
-# Packages come from Homebrew and the App Store, declared here and no longer
-# through the Brewfiles. The Brewfiles stay as the read-only source until the
-# migration closes; edit this block, not them. A "latest" entry is satisfied
-# by the installed version: apply installs what is missing and upgrades
-# nothing. `up` upgrades through `mise bootstrap packages upgrade`. mise
-# finds third-party taps by name; only a tap at an off-name repository needs
-# a [bootstrap.brew.taps] URL (gza declares the jundot one).
+# Packages come from Homebrew and the App Store, declared here. A "latest"
+# entry is satisfied by the installed version: apply installs what is
+# missing and upgrades nothing. `up` upgrades the brew ecosystem with
+# `brew upgrade`, and the App Store through `mise bootstrap packages
+# upgrade --manager mas`. mise finds third-party taps by name; only a tap
+# at an off-name repository needs a [bootstrap.brew.taps] URL (gza declares
+# the jundot one).
 [bootstrap.brew]
-# Take over the bundles `brew bundle` installed instead of replacing them.
-# A replaced bundle loses its privacy grants (TCC).
+# Take over what brew installed instead of replacing it. A replaced app
+# loses its privacy grants (TCC).
 adopt = true
 
 [bootstrap.packages]

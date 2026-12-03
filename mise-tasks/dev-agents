@@ -123,7 +123,7 @@ check() {
   # A sandbox cannot see /usr/local/etc/nono. An unreadable file then reads
   # as a missing file. nono sets NONO_CAP_FILE.
   [ -z "${NONO_CAP_FILE:-}" ] || fail "running inside a nono sandbox. The check must run unsandboxed. Run 'mise run dev-agents check' from a normal terminal"
-  command -v nono >/dev/null || fail "nono not installed, it is a Brewfile entry. Run the bootstrap or brew install nono"
+  command -v nono >/dev/null || fail "nono not installed, it is a declared brew package. Run mise bootstrap"
   command -v jq >/dev/null || fail "jq not installed"
 
   # nono tests a path at the deepest parent folder that exists. On a fresh
