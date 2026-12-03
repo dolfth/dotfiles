@@ -14,9 +14,9 @@ its global config.
 
 ## Bootstrap a Mac
 
-**Sign in to the App Store first.** The Brewfile's App Store entries
-(`mas`) cannot download until the machine is signed in. An App Store app
-must also already be in the purchase history.
+**Sign in to the App Store first.** The App Store entries (`mas:`
+packages in `mise.toml`) cannot download until the machine is signed in.
+An App Store app must also already be in the purchase history.
 
 ```bash
 # 1. Secure Enclave identity for this machine, then its ssh handle in
@@ -50,10 +50,11 @@ mise bootstrap --adopt 'git@github.com:dolfth/dotfiles.git?ref=main' -E gza --sa
 ```
 
 The last step clones the repo into `~/.config/mise` and runs the
-bootstrap: the Command Line Tools when missing, then packages
-(`brew bundle` over the Brewfiles), dotfiles, the
-system settings, the launchd agents, the vscodium extensions, and, on
-gza, the LuxMini app, the herdr extensions and the omp sandbox.
+bootstrap: the Command Line Tools when missing, then the packages
+(`[bootstrap.packages]`: brew formulae, casks, and App Store apps),
+dotfiles, the system settings, the launchd agents, the vscodium
+extensions, and, on gza, the LuxMini app, the herdr extensions and the
+omp sandbox.
 
 Three things need a user present at the Mac:
 
@@ -139,14 +140,12 @@ then runs the full `mise bootstrap` there.
 
 | File | Loads when | Holds |
 |---|---|---|
-| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
+| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
-| `mise.gza.toml` | `gza` selected | the desktop: the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini macos-app pin and pref, the omp `[tools]` pin |
+| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini macos-app pin and pref, the omp `[tools]` pin |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
-| `Brewfile` | brew-bundle task | the brew formulae, casks, and App Store apps both Macs share |
-| `Brewfile.gza` | brew-bundle task, gza | the additional desktop packages: omlx + splash + llama-swap + herdr + nono |
 
 Homebrew installs the tapped servers. The dotfiles, tasks and hooks,
 launchd agents and macOS defaults are mise's. LuxMini has no formula.
@@ -219,7 +218,6 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | Task | Hook | Does |
 |---|---|---|
 | `defaults-snapshot` | pre-packages | hashes the defaults domains the UI reads, before bootstrap writes them |
-| `brew-bundle` | pre-packages | `brew bundle` over `Brewfile` + `Brewfile.<host>`; a failed entry warns and continues -- re-run in a terminal. No-op off macOS |
 | `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the agent state trees and the llama-swap API key. No-op off macOS; on mca it heals audit |
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
