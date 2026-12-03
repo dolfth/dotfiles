@@ -45,7 +45,7 @@ fi
 
 echo "== 2. shellcheck"
 if ! command -v shellcheck >/dev/null 2>&1; then
-  echo "   ❌ shellcheck missing. It is in the Brewfile: mise run brew-bundle" >&2
+  echo "   ❌ shellcheck missing. It is a package: mise bootstrap packages apply brew:shellcheck" >&2
   rc=1
 else
   # Use find, not a glob. shellcheck refuses a directory argument without -r,

@@ -1,5 +1,7 @@
-# Software both Macs share. The brew-bundle task applies this file and
-# installs what is missing, `up` does the upgrading.
+# Software both Macs share. Read-only source: [bootstrap.packages] in
+# mise.toml now owns this list, and `up` upgrades through
+# `mise bootstrap packages upgrade`. Kept until the migration closes. Add or
+# remove software by editing mise.toml, not this file.
 
 tap "can1357/homebrew-tap", trusted: true
 tap "chamburr/tap", trusted: true

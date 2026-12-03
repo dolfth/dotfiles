@@ -374,7 +374,7 @@ install_stack() {
   fi
 
   brew_prefix="$(brew --prefix)"
-  [ -x "$brew_prefix/bin/nono" ] || fail "nono missing at $brew_prefix/bin/nono (brew bundle first)"
+  [ -x "$brew_prefix/bin/nono" ] || fail "nono missing at $brew_prefix/bin/nono (mise bootstrap packages apply brew:nono first)"
 
   echo "==> Installing the sandbox (root:wheel, outside \$HOME, never symlinked)"
   # /usr/local/bin may not exist. install writes a temp file inside the target

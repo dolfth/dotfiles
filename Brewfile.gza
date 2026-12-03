@@ -1,7 +1,7 @@
-# gza only: the local LLM servers and the agent stack. The servers'
-# LaunchAgents are declared in mise.gza.toml, not in `brew services`: that
-# starts a second copy on the same port, throttled. The omp binary is a
-# pinned release installed by dev-agents.
+# gza only. Read-only source: this list lives in [bootstrap.packages] in
+# mise.gza.toml now. The servers' LaunchAgents are declared in mise.gza.toml,
+# not in `brew services`: that starts a second copy on the same port,
+# throttled. The omp binary is a pinned release installed by dev-agents.
 
 # The tap needs a url:. It is not cloned by name, and its formulas live in
 # the main omlx repo.

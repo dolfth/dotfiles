@@ -1,4 +1,4 @@
-function up --description 'Upgrade macOS software: Command Line Tools, brew (the Brewfiles), App Store, mise tools'
+function up --description 'Upgrade macOS software: Command Line Tools, mise packages, App Store, mise tools'
     # macOS never installs Command Line Tools updates by itself, and brew
     # refuses to build from source with outdated ones.
     for label in (softwareupdate -l 2>/dev/null | string match -r '(?<=Label: )Command Line Tools.*')
@@ -22,11 +22,14 @@ function up --description 'Upgrade macOS software: Command Line Tools, brew (the
         end
     end
 
-    # brew owns the brew ecosystem (README, "Packages (the Brewfiles)").
-    brew update; and brew upgrade
+    # mise owns the declared packages ([bootstrap.packages]). The manager
+    # decides which version is current. macos-app stays out: its upgrade
+    # installs the declared version over a newer Sparkle bundle.
+    mise bootstrap packages upgrade --manager brew
+    mise bootstrap packages upgrade --manager brew-cask
 
     # App Store auto-updates are off (com.apple.commerce AutoUpdate).
-    type -q mas; and mas upgrade
+    type -q mas; and mise bootstrap packages upgrade --manager mas
 
     if test -n "$brew_prefix"
         set -l kegs_after
@@ -46,7 +49,6 @@ function up --description 'Upgrade macOS software: Command Line Tools, brew (the
     # `mise upgrade` has nothing to do.
     mise upgrade
 
-    # Only reinstalls when the pin moved ahead of the Sparkle-updated app.
-    # Off gza the task reports and does nothing.
-    mise run luxmini
+    # LuxMini is a macos-app package in mise.gza.toml. Bump the version and
+    # sha256 there; the next mise bootstrap installs the new pin.
 end
