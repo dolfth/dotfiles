@@ -174,7 +174,7 @@ autorestart = true
 womp = true
 tcpkeepalive = true
 
-[bootstrap.macos.defaults."com.bastiencantet.luxmini"]
+[bootstrap.settings.macos.defaults."com.bastiencantet.luxmini"]
 # The setting the app writes itself. Restarting LuxMini shows the icon
 # again.
 "ui.hide_icon" = true

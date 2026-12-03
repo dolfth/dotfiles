@@ -229,10 +229,10 @@ kickstart = false
 
 # The empty list removes every app tile mise knows. mise cannot reach the
 # folder tiles in persistent-others, and system-check keeps Downloads.
-[bootstrap.macos.dock]
+[bootstrap.settings.macos.dock]
 apps = []
 
-[bootstrap.macos.defaults."com.apple.dock"]
+[bootstrap.settings.macos.defaults."com.apple.dock"]
 "autohide" = true
 "autohide-delay" = 0.0
 "autohide-time-modifier" = 0.4
@@ -249,11 +249,11 @@ apps = []
 # Hot corner: bottom-left shows Desktop.
 "wvous-bl-corner" = 4
 
-[bootstrap.macos.defaults."com.apple.spaces"]
+[bootstrap.settings.macos.defaults."com.apple.spaces"]
 # One Space covers all displays. This works better with AeroSpace.
 "spans-displays" = true
 
-[bootstrap.macos.defaults."com.apple.WindowManager"]
+[bootstrap.settings.macos.defaults."com.apple.WindowManager"]
 # Click wallpaper shows the Desktop only in Stage Manager.
 "EnableStandardClickToShowDesktop" = 0
 # No built-in tiling. AeroSpace manages the windows.
@@ -262,7 +262,7 @@ apps = []
 "EnableTilingOptionAccelerator" = false
 "EnableTiledWindowMargins" = false
 
-[bootstrap.macos.defaults."com.apple.finder"]
+[bootstrap.settings.macos.defaults."com.apple.finder"]
 # New window view: Nlsv = list, icnv = icon, clmv = column, Flwv = gallery
 "FXPreferredViewStyle" = "clmv"
 "ShowPathbar" = true
@@ -280,11 +280,11 @@ apps = []
 "ShowMountedServersOnDesktop" = true
 "FXInfoPanesExpanded" = { "General" = true, "OpenWith" = true, "Privileges" = true }
 
-[bootstrap.macos.defaults."com.apple.NetworkBrowser"]
+[bootstrap.settings.macos.defaults."com.apple.NetworkBrowser"]
 # AirDrop over Ethernet and other non-WiFi interfaces
 "BrowseAllInterfaces" = true
 
-[bootstrap.macos.defaults."NSGlobalDomain"]
+[bootstrap.settings.macos.defaults."NSGlobalDomain"]
 "AppleShowAllExtensions" = true
 "InitialKeyRepeat" = 15
 "KeyRepeat" = 2
@@ -319,59 +319,59 @@ apps = []
 # switch. This file cannot delete a setting, so the system-check task does
 # it.
 
-[bootstrap.macos.defaults."com.apple.LaunchServices"]
+[bootstrap.settings.macos.defaults."com.apple.LaunchServices"]
 # No quarantine dialog. Gatekeeper keeps blocking unsigned apps.
 "LSQuarantine" = false
 
-[bootstrap.macos.defaults."com.apple.print.PrintingPrefs"]
+[bootstrap.settings.macos.defaults."com.apple.print.PrintingPrefs"]
 "Quit When Finished" = true
 
 # The config does not declare com.apple.universalaccess. TCC protects that
 # domain. A write without full rights saves no data, and mise stops with an
 # error on that domain.
-[bootstrap.macos.defaults."com.apple.HIToolbox"]
+[bootstrap.settings.macos.defaults."com.apple.HIToolbox"]
 # Fn/Globe alone: 0 = no action, 1 = input source, 2 = emoji, 3 = dictation
 "AppleFnUsageType" = 2
 
-[bootstrap.macos.defaults."com.apple.driver.AppleBluetoothMultitouch.trackpad"]
+[bootstrap.settings.macos.defaults."com.apple.driver.AppleBluetoothMultitouch.trackpad"]
 # Corner: 0 = off, 1 = bottom-left, 2 = bottom-right
 "TrackpadCornerSecondaryClick" = 2
 
-[bootstrap.macos.defaults."com.apple.desktopservices"]
+[bootstrap.settings.macos.defaults."com.apple.desktopservices"]
 "DSDontWriteNetworkStores" = true
 "DSDontWriteUSBStores" = true
 
-[bootstrap.macos.defaults."com.apple.screencapture"]
+[bootstrap.settings.macos.defaults."com.apple.screencapture"]
 "disable-shadow" = true
 "include-date" = false
 "show-thumbnail" = false
 
-[bootstrap.macos.defaults."com.apple.menuextra.clock"]
+[bootstrap.settings.macos.defaults."com.apple.menuextra.clock"]
 "Show24Hour" = true
 "ShowAMPM" = false
 "ShowDate" = 1
 
-[bootstrap.macos.defaults."com.apple.ActivityMonitor"]
+[bootstrap.settings.macos.defaults."com.apple.ActivityMonitor"]
 # Sort by the Memory column, the memory in use. The Apple default is CPU.
 "SortColumn" = "ResidentSize"
 
-[bootstrap.macos.defaults."com.apple.ImageCapture"]
+[bootstrap.settings.macos.defaults."com.apple.ImageCapture"]
 "disableHotPlug" = true
 
-[bootstrap.macos.defaults."com.apple.TimeMachine"]
+[bootstrap.settings.macos.defaults."com.apple.TimeMachine"]
 "DoNotOfferNewDisksForBackup" = true
 
-[bootstrap.macos.defaults."com.apple.commerce"]
+[bootstrap.settings.macos.defaults."com.apple.commerce"]
 "AutoUpdate" = false
 
 # The key noTunes writes itself. The app works without the icon. The LuxMini
 # match for this key is in mise.gza.toml.
-[bootstrap.macos.defaults."digital.twisted.noTunes"]
+[bootstrap.settings.macos.defaults."digital.twisted.noTunes"]
 "hideIcon" = true
 
 # Safari keeps the search engine per device, and iCloud never syncs it.
 # macOS 14+ reads the choice from this system-scoped key.
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "NSGlobalDomain"
 key = "NSPreferredWebServices"
 path = ["NSWebServicesProviderWebSearch"]
