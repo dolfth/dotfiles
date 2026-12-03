@@ -45,9 +45,11 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.pin-check \
   lc kickstart "$gui/$agent" 2>/dev/null || echo "  ${agent}: kickstart failed or timed out (missing binary? check the brew-bundle warnings above)" >&2
 done
 
-# The state tree of ha-monitor. Its first run creates it too, but the
-# secrets are copied before that run. The target dirs must therefore exist
-# first.
+# The state trees of the agent jobs. The first run of each job creates its
+# tree too, but the secrets are copied before that run, so the dirs must
+# exist first. [bootstrap.directories] would hold these, but mise 2026.12.0
+# sends every directory through the sudo helper, status included, which
+# breaks an unattended run.
 if [ -f "${HOME}/Library/LaunchAgents/dev.mise.ha-monitor.plist" ]; then
   mkdir -p "${HOME}/.local/state/agent-jobs/ha-monitor/work"
   echo "  ha-monitor: state tree at ~/.local/state/agent-jobs/ha-monitor"

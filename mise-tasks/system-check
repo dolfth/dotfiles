@@ -177,25 +177,15 @@ fi
 
 ##### Power management ########################################################
 #
-# mise declares the pmset -a profile (gza: mise.gza.toml). Only what pmset
-# -a cannot express stays here. The host module's KIND picks the profile:
-# laptop or desktop. An unknown host gets the laptop profile.
+# mise declares the pmset -a profile (gza: mise.gza.toml, with
+# autorestartatconnect). Only what pmset -a cannot express stays here. An
+# unknown host gets the laptop profile.
 
-case "${KIND:-laptop}" in
-  desktop)
-    # "Start up when power is connected" (macOS 26.5+, recent Macs only).
-    # pmset is the only scripted way. Unsupported hosts reject the key, so
-    # warn.
-    if ! sudo pmset autorestartatconnect 1; then
-      echo "  'Start up when power is connected' unavailable here (needs Mac mini 2024+ / Mac Studio 2025+ / iMac 2024+ on macOS 26.5+): set it in System Settings > Energy"
-    fi
-    ;;
-  *)
-    # Laptop: sleep when idle, sooner on battery than on AC.
-    sudo pmset -b sleep 5 displaysleep 5 disksleep 10 standby 1 powernap 0
-    sudo pmset -c sleep 10 displaysleep 10 disksleep 10 powernap 0
-    ;;
-esac
+if [ "${KIND:-laptop}" != desktop ]; then
+  # Laptop: sleep when idle, sooner on battery than on AC.
+  sudo pmset -b sleep 5 displaysleep 5 disksleep 10 standby 1 powernap 0
+  sudo pmset -c sleep 10 displaysleep 10 disksleep 10 powernap 0
+fi
 # Lock on wake: pmset has no such setting. The Apple default already asks
 # for the password.
 
@@ -227,11 +217,11 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
   # Run bootout first. bootstrap skips a loaded job, so a job that a macOS
   # update left disabled stays disabled, and every connection then fails as
   # "not permitted". If a client is still denied after this, turn Screen
-  # Sharing off and on once in System Settings.
+  # Sharing off and on once in System Settings. The Disabled key itself is
+  # declared in the gza module.
   sudo launchctl bootout system/com.apple.screensharing 2>/dev/null || true
   sudo launchctl enable system/com.apple.screensharing >/dev/null || true
   sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null || true
-  sudo defaults write /Library/Preferences/com.apple.screensharing Disabled -bool false
 
   ##### Remote Login (SSH) ####################################################
   #

@@ -160,8 +160,7 @@ run_at_load = true
 kickstart = true
 
 # mise writes the differing values with one sudo pmset -a. The laptop
-# -b/-c split and autorestartatconnect cannot be put here, so they stay in
-# system-check.
+# -b/-c split cannot be put here, so it stays in system-check.
 [bootstrap.settings.macos.power]
 sleep = 0
 disksleep = 0
@@ -173,6 +172,17 @@ displaysleep = 15
 autorestart = true
 womp = true
 tcpkeepalive = true
+# "Start up when power is connected" (macOS 26.5+, Mac mini 2024+ and
+# newer). pmset -g custom lists the key, so status reads it back.
+autorestartatconnect = 1
+
+# A true Disabled key makes every Screen Sharing connection fail as
+# "not permitted". system-check reloads the job; the key lives here.
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.screensharing"
+key = "Disabled"
+scope = "system"
+value = false
 
 [bootstrap.settings.macos.defaults."com.bastiencantet.luxmini"]
 # The setting the app writes itself. Restarting LuxMini shows the icon
