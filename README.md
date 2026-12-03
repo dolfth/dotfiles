@@ -53,7 +53,7 @@ The last step clones the repo into `~/.config/mise` and runs the
 bootstrap: the Command Line Tools when missing, then packages
 (`brew bundle` over the Brewfiles), dotfiles, the
 system settings, the launchd agents, the vscodium extensions, and, on
-gza, the herdr extensions and the omp sandbox.
+gza, the LuxMini app, the herdr extensions and the omp sandbox.
 
 Three things need a user present at the Mac:
 
@@ -61,8 +61,11 @@ Three things need a user present at the Mac:
   TTY. `dev-agents` skips off gza.
 - The Apple Intelligence task opens a profile in System Settings; needs
   a manual click on "Install".
-- Tick "Start at Login" in LinearMouse -- a UI-only toggle; the system
-  check reminds while it is unticked.
+- LuxMini asks once for the LED helper's admin approval, on the app's
+  first launch.
+
+LinearMouse's "Start at Login" needs no tick. The login items
+declaration in `mise.toml` registers it.
 
 ## SSH between hosts
 
@@ -136,19 +139,20 @@ then runs the full `mise bootstrap` there.
 
 | File | Loads when | Holds |
 |---|---|---|
-| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pinned release versions the fetching tasks and pin-check read, macOS defaults, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and pin-check LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
+| `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pinned omp and pared releases the fetching tasks and pin-check read, macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and pin-check LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
-| `mise.gza.toml` | `gza` selected | the desktop: the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini pref |
+| `mise.gza.toml` | `gza` selected | the desktop: the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini macos-app pin and pref |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
 | `Brewfile` | brew-bundle task | the brew formulae, casks, and App Store apps both Macs share |
 | `Brewfile.gza` | brew-bundle task, gza | the additional desktop packages: omlx + splash + llama-swap + herdr + nono |
 
 Homebrew installs the tapped servers. The dotfiles, tasks and hooks,
-launchd agents and macOS defaults are mise's. omp, LuxMini and pared
-(the Apple Intelligence removal) fit neither ecosystem: no formula, no
-mise backend, so their respective tasks installs their pinned,
-checksum-verified GitHub release: dev-agents the omp binary, luxmini
-the DMG, apple-intelligence the tarball.
+launchd agents and macOS defaults are mise's. LuxMini has no formula.
+mise installs its pinned, checksum-verified DMG through the macos-app
+package manager, declared in the gza module. omp and pared (the Apple
+Intelligence removal) have no formula and no package manager either:
+their tasks install the pinned, checksum-verified GitHub release,
+dev-agents the omp binary, apple-intelligence the tarball.
 
 ## Files (`[dotfiles]`)
 
@@ -208,17 +212,16 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 |---|---|---|
 | `defaults-snapshot` | pre-packages | hashes the defaults domains the UI reads, before bootstrap writes them |
 | `brew-bundle` | pre-packages | `brew bundle` over `Brewfile` + `Brewfile.<host>`; a failed entry warns and continues -- re-run in a terminal. No-op off macOS |
-| `luxmini` | pre-packages (gza) | installs the pinned, checksum-verified LuxMini DMG; never downgrades. First app launch shows helper's admin approval |
 | `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the agent state trees and the llama-swap API key. No-op off macOS; on mca it heals pin-check |
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
 | `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--12 list in the script's header): pinned raw binary, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local`/`nwa` state trees seeded. `dev-agents check` is the sudo-free half; the install needs a TTY |
-| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, the Bluetooth menu item, hostname, the tailnet resolvers in resolv.conf, Touch ID, the power settings pmset cannot declare (`autorestartatconnect`, the laptop battery/AC split), the update policy, the FileVault check; the desktop adds Screen Sharing and Remote Login. Firewall, the wired-limit daemon and the desktop power profile are bootstrap declarations now. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
+| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, hostname, the tailnet resolvers in resolv.conf, the laptop battery/AC pmset split, the FileVault check; the desktop adds the Screen Sharing reload and Remote Login. Firewall, the wired-limit daemon, the desktop power profile, the update policy, the Bluetooth menu item, the Touch ID sudo file, the LinearMouse login item and the Screen Sharing key are bootstrap declarations now. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
 | `apple-intelligence` | final | pared: every feature off (Siri included), the managed profile kept installed (one System Settings click), downloaded models removed. Apple-silicon macOS 27+ only |
 | `finder-favorites` | final | sidebar Favorites := exactly the visible `$HOME` directories; Finder stores them as an LSSharedFileList archive, so the task writes through that API -- no-interaction flags, 90 s watchdog, a converged list is a no-op |
 | `inventory` | manual (Macs) | the diffable manifest of this Mac's app state, each line annotated with its owner (`repo`, `brew:<token>`, `sync`, `?`); the diff of the two Macs is the transfer backlog. Refuses inside the omp sandbox -- run it in a terminal |
 | `check` | git hooks + final | the repo self-test, five legs (its header); the pre-commit/pre-push hooks refuse unchecked trees via a tree-hash marker, the dot-diff leg asserts this run converged, the heartbeat legs catch dead schedules. A GitHub Actions workflow re-runs the portable legs on every push, mise at the `min_version` floor |
-| `pin-check` | weekly agent (Macs) | HEADs every pinned release asset; one heartbeat line per run in `~/Library/Logs/pin-check.log`, whose age `check` reads as the agent's liveness |
+| `pin-check` | weekly agent (Macs) | HEADs the pinned omp and pared release assets; one heartbeat line per run in `~/Library/Logs/pin-check.log`, whose age `check` reads as the agent's liveness |
 | `ha-monitor` | daily agents (gza) | the read-only Home Assistant check: the HA repo is the work dir (its AGENTS.md and read-only MCP are the context), only the notes and the report draft writable (brief: `agent-jobs/ha-monitor.md`). State and the shared harness (`report`, `profile`, dry-run) live in `~/.local/state/agent-jobs/` and `mise-tasks/_agent-job.sh` |
 | `ha-update` | weekly agents (gza) | installs pending HA updates over the API -- ordered, backup-first, stop at the first failure (brief: `agent-jobs/ha-update.md`). It mutates HA: the network allow-list is the write guard |
 | `nwa-health` | daily agents (gza) | probes nwa from gza over Tailscale SSH, read-only (brief: `agent-jobs/nwa-health.md`); the probes are scripted ssh in the task, the model writes notes and report from the bundle only -- supervised, ssh denied, empty allow-list. `mise run nwa-health seed` copies the notes from nwa |
@@ -230,10 +233,11 @@ gza`. `--output summary` collapses a multi-task run to one line per
 pass; with `task.logs = true` a failed task's full output is kept for
 `mise tasks log NAME`.
 
-The pre-packages hook opens with a config gate:
-`mise env` over the loaded config, failing the run when the config does
-not parse or contains unknown fields -- normally a typo'd key only
-warns, and then brew, downloads and system check would run.
+The pre-packages hook opens with the config gate: `mise run
+config-gate`. The check task and the CI workflow call the same task. It
+fails the run when the config does not parse or holds an unknown field
+or key. A typo'd key only warns on its own; brew, downloads and the
+system check would then run.
 
 Values the tasks need but the repo must not carry live outside it: the
 HA address at `~/.config/ha/host` (gza, copied from nwa's HA repo), and
@@ -305,3 +309,10 @@ reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
   `keys` list, never on the account, only on its repos as a read-only
   deploy key. Commits signed by an unlisted key fail verification on
   the other hosts.
+- mise 2026.12.0 runs every `[bootstrap.directories]` entry through
+  the sudo helper. `status` and `--dry-run` need it too, so an entry
+  breaks an unattended run. The agent-job state dirs therefore stay
+  mkdirs in the `bootstrap` task.
+- Do not run `mise bootstrap --upgrade` on gza. The LuxMini macos-app
+  entry installs its declared version over the app's own Sparkle
+  update, and that pin can be older. Raise the pin instead.
