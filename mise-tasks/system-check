@@ -236,9 +236,11 @@ fi
 # Not automatable. `fdesetup enable` asks for the recovery key
 # interactively, and that key must never print to stdout.
 
-if ! fdesetup status | grep -q "FileVault is On"; then
-  echo "  FileVault is OFF. Enable it: System Settings > Privacy & Security"
-fi
+fv_status="$(fdesetup status 2>/dev/null || true)"
+case "$fv_status" in
+  "FileVault is On"*) ;;
+  *) echo "  FileVault is OFF. Enable it: System Settings > Privacy & Security" ;;
+esac
 
 ##### Manual checklist ########################################################
 #

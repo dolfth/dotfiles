@@ -30,19 +30,23 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.audit \
   # A scheduled agent must always be loaded, because launchd fires the
   # calendar time only for a loaded job. Never kickstart it: a start outside
   # the schedule writes a false log line.
-  if plutil -extract StartCalendarInterval xml1 -o - "$plist" 2>/dev/null | grep -q "<dict>"; then
-    lc bootstrap "$gui" "$plist" 2>/dev/null || true
-    echo "  ${agent}: scheduled; (re)loaded, not started"
-    continue
-  fi
+  sched_xml="$(plutil -extract StartCalendarInterval xml1 -o - "$plist" 2>/dev/null || true)"
+  case "$sched_xml" in
+    *'<dict>'*)
+      lc bootstrap "$gui" "$plist" 2>/dev/null || true
+      echo "  ${agent}: scheduled; (re)loaded, not started"
+      continue
+      ;;
+  esac
   # No RunAtLoad means it runs on demand by design. omlx is started by hand.
   # Self-healing brings back what the operator stopped.
-  if ! plutil -extract RunAtLoad raw "$plist" 2>/dev/null | grep -qx true; then
+  run_at_load="$(plutil -extract RunAtLoad raw "$plist" 2>/dev/null || true)"
+  if [ "$run_at_load" != true ]; then
     echo "  ${agent}: on demand. Left alone, its own task starts it"
     continue
   fi
   lc bootstrap "$gui" "$plist" 2>/dev/null || true
-  lc kickstart "$gui/$agent" 2>/dev/null || echo "  ${agent}: kickstart failed or timed out (missing binary? check the brew-bundle warnings above)" >&2
+  lc kickstart "$gui/$agent" 2>/dev/null || echo "  ${agent}: kickstart failed or timed out (missing binary? check the packages phase warnings above)" >&2
 done
 
 # The state trees of the agent jobs. The first run of each job creates its

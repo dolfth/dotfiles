@@ -173,7 +173,7 @@ for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
       age=$(( ($(date +%s) - last_epoch) / 86400 ))
       if [ "$age" -gt "$jm_max" ]; then
         rc=1; echo "   ❌ ${jm_name}: last run ${age}d ago, stale (>${jm_max}d): the agent is not firing. Line: $last_line" >&2
-      elif printf '%s' "$last_line" | grep -q 'skipped'; then
+      elif [[ "$last_line" == *skipped* ]]; then
         echo "   ⚠️ ${jm_name}: last run ${age}d ago: $last_line"
       else
         echo "   ✅ ${jm_name}: last run ${age}d ago: $last_line"

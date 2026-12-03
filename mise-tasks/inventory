@@ -66,7 +66,7 @@ cut -f1 "$tmp/cask-apps" | LC_ALL=C sort -u > "$tmp/have"
 brew list --cask 2>/dev/null | LC_ALL=C sort > "$tmp/toks" || true
 while IFS= read -r t; do
   app=$(brew list --cask "$t" 2>/dev/null \
-          | grep -m1 -E '\.app$' || true)
+          | sed -n '/\.app$/{p;q;}' || true)
   [ -n "$app" ] && printf '%s\t%s\n' "$t" "${app#/Applications/}" >> "$tmp/cask-apps"
 done < <(LC_ALL=C comm -23 "$tmp/toks" "$tmp/have")
 while IFS=$'\t' read -r token app; do

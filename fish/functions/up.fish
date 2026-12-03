@@ -22,15 +22,13 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise pack
         end
     end
 
-    # mise owns the declared packages ([bootstrap.packages]). The manager
-    # decides which version is current. macos-app stays out: its upgrade
-    # installs the declared version over a newer Sparkle bundle.
-    mise bootstrap packages upgrade --manager brew
-
-    # mise leaves brew-managed casks alone: installed and managed by
-    # Homebrew, leaving unchanged. brew upgrades them; brew owns the
-    # receipts for all of them.
-    brew update; and brew upgrade --cask
+    # Upgrades in the brew ecosystem stay with brew. mise cannot evaluate
+    # every tap formula (omlx.rb reads MacOS inside on_macos; mise's
+    # evaluator defines no MacOS constant) and an abort stops the whole
+    # manager. mise defers brew-owned casks to brew anyway. brew upgrade
+    # covers formulae and casks in one pass, as up did before the
+    # migration. mise keeps the declaration, the install and the status.
+    brew update; and brew upgrade
 
     # App Store auto-updates are off (com.apple.commerce AutoUpdate).
     type -q mas; and mise bootstrap packages upgrade --manager mas
