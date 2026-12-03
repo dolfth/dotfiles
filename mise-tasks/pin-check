@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Ask every pinned release asset: the omp binary and the pared tarball with
-# its checksum file. When upstream removes or renames
-# one, this task reports it before it breaks a bootstrap on the one machine
-# where that matters. No person has to watch this. The dev.mise.pin-check
+# Ask the pinned release asset: the omp binary. When upstream removes or
+# renames it, this task reports it before it breaks a bootstrap on the one
+# machine where that matters. No person has to watch this. The dev.mise.pin-check
 # agent (mise.toml) runs it weekly, every run appends one dated line to
 # ~/Library/Logs/pin-check.log, and part 4 of the check task treats an old
 # log as a failure. Versions come from the pin table in mise.toml [vars],
@@ -22,8 +21,6 @@ checked=0
 mise_vars_json=$(mise vars --json)
 omp_version=$(printf '%s' "$mise_vars_json" | jq -r '.omp_version // empty')
 [ -n "$omp_version" ] || failures+=("omp: no omp_version var (mise.toml)")
-pared_version=$(printf '%s' "$mise_vars_json" | jq -r '.pared_version // empty')
-[ -n "$pared_version" ] || failures+=("pared: no pared_version var (mise.toml)")
 
 # Send HEAD to a pinned asset. For removed releases and removed assets
 # GitHub answers 404 after the redirect.
@@ -38,18 +35,13 @@ probe() { # probe NAME URL
 [ -n "${omp_version:-}" ] && \
   probe "omp $omp_version" \
     "https://github.com/can1357/oh-my-pi/releases/download/v$omp_version/omp-darwin-arm64"
-if [ -n "${pared_version:-}" ]; then
-  pared_base="https://github.com/4evy/pared/releases/download/$pared_version/pared-macos-arm64.tar.gz"
-  probe "pared $pared_version" "$pared_base"
-  probe "pared $pared_version sha256" "$pared_base.sha256"
-fi
 
 # One line per run, with a cap. The log also serves as proof that the
 # schedule still works, so it must always exist and must not grow past
 # usefulness.
 ts=$(date '+%Y-%m-%d %H:%M')
 if [ ${#failures[@]} -eq 0 ]; then
-  line="$ts ok  $checked/$((checked + ${#failures[@]}))  omp $omp_version, pared $pared_version"
+  line="$ts ok  $checked/$((checked + ${#failures[@]}))  omp $omp_version"
 else
   line="$ts FAIL $((${#failures[@]})) of $((checked + ${#failures[@]})): $(printf '%s; ' "${failures[@]}")"
 fi

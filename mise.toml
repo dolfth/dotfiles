@@ -38,11 +38,16 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 # A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-# The pin-check task asks the release URLs once a week. A missing var stops
-# the fetching task, and never falls back to an old default.
-pared_version = "2.2.0"
+# The pin-check task asks the release URL once a week. A missing var stops
+# the dev-agents fetch, and never falls back to an old default.
 omp_version = "19.2.1"
 omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d" # omp-darwin-arm64
+
+[tools]
+# pared installs from its GitHub release, and the github backend verifies
+# the published .sha256 sidecar. The entry is the pin; `mise upgrade` bumps
+# it. The asset pattern names the CLI tarball, so the .app zip never wins.
+"github:4evy/pared" = { version = "2.2.0", asset_pattern = "pared-macos-arm64.tar.gz", os = "macos" }
 
 [dotfiles]
 "~/.config/git/config" = "git/config"
@@ -82,6 +87,10 @@ end
 # mise refuses tasks from an untrusted config, and trust is per machine.
 # This entry travels with the checkout.
 trusted_config_paths = ["~/.config/mise"]
+
+# Installs belong to the bootstrap packages phase. A task run must not
+# reach the network first, so the config gate stays offline.
+auto_install = false
 
 # Keep each task's last full output for `mise tasks log NAME`.
 task.logs = true
