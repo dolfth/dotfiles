@@ -9,8 +9,7 @@ gitdir=$(git rev-parse --git-dir)
 marker="$gitdir/mise-check-pass"
 tree=$(git write-tree)   # The index the commit will capture.
 
-# An identical tree that already passed needs no re-check. Committing and
-# then immediately amending or re-committing is the common loop.
+# Amending or re-committing right after a commit is the common loop.
 if [ -f "$marker" ] && grep -qx "$tree" "$marker"; then
   exit 0
 fi
