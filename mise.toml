@@ -31,6 +31,12 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 
 # A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
+# The mise binary the LaunchAgents run. mise left brew (the installer owns
+# it now), so program must never point at the brew path again: a missing
+# binary makes launchd fail every spawn with EX_CONFIG. Default: the
+# interactive release copy, kept current by `up`. gza overrides it with the
+# daemon's root-owned copy: unattended jobs run a root-owned binary.
+mise_bin = "{{ env.HOME }}/.local/bin/mise"
 
 [tools]
 # The asset pattern names the CLI tarball, so the .app zip never wins.
@@ -133,7 +139,7 @@ kickstart = true
 # check task counts the age of audit.log. An off-schedule start writes a
 # false line. The cwd must be the repo, or mise finds no tasks.
 [bootstrap.macos.launchd.agents.audit]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "audit"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ weekday = 3, hour = 9, minute = 30 }]

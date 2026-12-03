@@ -9,7 +9,11 @@ icon = "\U000F01C4"  # nf-md-desktop-mac
 # tailnet FQDN.
 omp_base = "127.0.0.1"
 # A var, not [env]. launchd templates see only the OS environment.
-WIRED_LIMIT_MB = "98304"
+WIRED_LIMIT_MB = "98048"
+# The LaunchAgents run the daemon's root-owned release copy, not the
+# interactive one: the same invariant as the root-owned sandbox profiles.
+# The pull daemon keeps it current with --self-update.
+mise_bin = "/usr/local/libexec/mise-real/mise"
 
 [env]
 HOST = "gza"
@@ -99,7 +103,7 @@ kickstart = false
 # never starts it: a start outside the schedule writes a false log line.
 # The task header covers the work dir, the sandbox, and the secrets.
 [bootstrap.macos.launchd.agents.ha-monitor]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "ha-monitor"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 4, minute = 38 }]
@@ -111,7 +115,7 @@ run_at_load = false
 kickstart = false
 
 [bootstrap.macos.launchd.agents.ha-monitor-report]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "ha-monitor", "report"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 12, minute = 3 }]
@@ -125,7 +129,7 @@ kickstart = false
 # The HA updater (mise-tasks/ha-update). It changes HA, so the network
 # allow-list is the guard for the writes.
 [bootstrap.macos.launchd.agents.ha-update]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "ha-update"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ weekday = 5, hour = 2, minute = 33 }]
@@ -137,7 +141,7 @@ run_at_load = false
 kickstart = false
 
 [bootstrap.macos.launchd.agents.ha-update-report]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "ha-update", "report"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ weekday = 5, hour = 6, minute = 3 }]
@@ -153,7 +157,7 @@ kickstart = false
 # the synced copy and runs no ssh, so no launchd job needs the Secure
 # Enclave key any more (T54).
 [bootstrap.macos.launchd.agents.nwa-health]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "nwa-health"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 6, minute = 13 }]
@@ -165,7 +169,7 @@ run_at_load = false
 kickstart = false
 
 [bootstrap.macos.launchd.agents.nwa-health-report]
-program = "{{ system_brew_prefix }}/bin/mise"
+program = "{{ vars.mise_bin }}"
 args = ["run", "nwa-health", "report"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 12, minute = 3 }]
