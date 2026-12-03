@@ -160,19 +160,9 @@ if [ "$(uname -s)" = "Darwin" ]; then
     echo "Updated $repo/miserc.local.toml: the mac module now lives in mise.toml. Re-run 'mise bootstrap' to load the selection."
   fi
 fi
-# Config check: mise ignores the warning above by itself.
-tmp=$(mktemp)
-if ! mise env >/dev/null 2>"$tmp"; then
-  cat "$tmp" >&2; rm -f "$tmp"
-  echo "mise bootstrap: the mise config does not parse. Fix it and re-run." >&2
-  exit 1
-fi
-if grep -qE 'unknown field|did you mean' "$tmp"; then
-  cat "$tmp" >&2; rm -f "$tmp"
-  echo "mise bootstrap: unknown fields in the mise config (above). Fix them and re-run." >&2
-  exit 1
-fi
-rm -f "$tmp"
+# Config check: mise ignores the warning above by itself. A failing hook
+# stops the run, so the task's exit code is enough.
+mise run config-gate
 # brew cannot install the app. The task warns instead of failing.
 mise run defaults-snapshot && mise run brew-bundle && mise run luxmini
 """

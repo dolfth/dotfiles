@@ -33,15 +33,14 @@ file_state() {
 }
 
 echo "== 1. config gate"
-gate_err=$(mktemp)
-if ! mise env >/dev/null 2>"$gate_err"; then
-  cat "$gate_err" >&2; rc=1; echo "   ❌ the mise config does not parse"
-elif grep -qE 'unknown field|did you mean' "$gate_err"; then
-  cat "$gate_err" >&2; rc=1; echo "   ❌ unknown fields in the mise config"
-else
+# The same task the pre-packages hook and the CI workflow call. It fails on
+# a parse error and on unknown fields or keys.
+if gate_out=$(mise run config-gate 2>&1); then
   echo "   ✅ config loads clean"
+else
+  printf '%s\n' "$gate_out" | grep -vE '^config loads clean$' >&2
+  rc=1; echo "   ❌ config gate failed (above)" >&2
 fi
-rm -f "$gate_err"
 
 echo "== 2. shellcheck"
 if ! command -v shellcheck >/dev/null 2>&1; then

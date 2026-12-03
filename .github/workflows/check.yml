@@ -38,20 +38,9 @@ jobs:
           MISE_ENV: ${{ matrix.mise_env }}
         run: |
           mise trust . >/dev/null
-          # An unknown field only warns on stderr. It must stop the run.
-          # This is the same gate the pre-packages hook puts before the slow
-          # phases.
-          if ! mise env >/dev/null 2>mise-err.txt; then
-            cat mise-err.txt >&2
-            echo "the mise config does not parse" >&2
-            exit 1
-          fi
-          if grep -qE 'unknown field|did you mean' mise-err.txt; then
-            cat mise-err.txt >&2
-            echo "unknown fields in the mise config" >&2
-            exit 1
-          fi
-          echo "config loads clean"
+          # The same task the pre-packages hook and mise-tasks/check call.
+          # It fails on a parse error and on unknown fields or keys.
+          mise run config-gate
 
   shellcheck:
     # The runner image ships shellcheck. The command is identical byte for

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Fail if the mise config does not parse or holds unknown fields"
+# mise warns about a misspelled key on stderr and continues. A command must
+# fail on it, before the slow phases start. The pre-packages hook, the check
+# task, and the CI workflow all call this task.
+
+set -uo pipefail
+
+tmp=$(mktemp)
+if ! mise env >/dev/null 2>"$tmp"; then
+  cat "$tmp" >&2
+  rm -f "$tmp"
+  echo "the mise config does not parse" >&2
+  exit 1
+fi
+# "unknown field" names a top-level typo, "unknown key" a nested one, for
+# example inside [bootstrap.settings.macos]. Catch both.
+if grep -qE 'unknown (field|key)|did you mean' "$tmp"; then
+  cat "$tmp" >&2
+  rm -f "$tmp"
+  echo "unknown fields in the mise config (above)" >&2
+  exit 1
+fi
+rm -f "$tmp"
+echo "config loads clean"
