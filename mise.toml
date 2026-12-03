@@ -201,6 +201,17 @@ run = """
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || repo=$PWD
 . "$repo/mise-tasks/_path.sh"
 resolve_mise
+# The pull daemon runs hooks as root with no TTY. The tasks below target
+# one account's home and GUI session, and the gates that guard them pass
+# wrongly for root: the Full Disk Access read succeeds, the defaults and
+# Dock tile writes land in /var/root, killall hits the signed-in user's
+# session, and check probes launchctl gui/0. Skip the chain for that
+# caller; the pull bootstrap applies the account's declarative parts as
+# the account itself.
+if [ "$(id -u)" = 0 ] && [ ! -t 0 ]; then
+  echo "==> Final hook: root without a TTY (the pull daemon). User tasks skipped"
+  exit 0
+fi
 # check runs last. Its file-diff test proves this run converged.
 mise run herdr-plugins && mise run vscode-extensions && mise run dev-agents && mise run system-check && mise run apple-intelligence && mise run finder-favorites && mise run check
 """
