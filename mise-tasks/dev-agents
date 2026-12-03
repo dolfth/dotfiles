@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin || test x${HOST:-none} != xgza"
-# This is the omp sandbox on gza. omp runs through three commands: omp,
-# local-omp, and nwa-omp. Each one has a profile and a root:wheel wrapper
-# under /usr/local. The check function at the end proves rules 1 to 12 on
-# the running machine. Other hosts skip this task. mca uses omp over
-# ssh/mosh.
+# This is the omp sandbox on gza. omp runs through two commands: omp and
+# local-omp. Each one has a profile and a root:wheel wrapper under
+# /usr/local. The check function at the end proves rules 1 to 11 on the
+# running machine. No agent entry point can use ssh: a person who needs
+# ssh runs it attended, outside the sandbox (rule 11). Other hosts skip
+# this task. mca uses omp over ssh/mosh.
 #
 #   mise run dev-agents          check, then install (needs sudo)
 #   mise run dev-agents check    static checks only, no sudo
@@ -35,12 +36,9 @@
 # 11. The daily profile blocks /usr/bin/ssh. Seatbelt cannot filter by port,
 #     and the domain proxy cannot carry SSH (nono#756). The file block is
 #     the only guard the kernel enforces. It removes the tool. The network
-#     path stays. ssh-keygen works, so commit signing works.
-# 12. nwa-omp is the one command that can use ssh. Build its profile here
-#     too, from the same source, minus the ssh block. It carries no network
-#     section. Nothing under wrap could enforce network rules, so the check
-#     rejects a .network key. Its real isolation is state and files: a named
-#     profile tree, no tsk store, and documents limited to its workdir.
+#     path stays. ssh-keygen works, so commit signing works. Nothing
+#     re-allows ssh: nwa-omp was the exception, and the syncthing report
+#     transport replaced its unattended use (T54).
 
 set -euo pipefail
 
@@ -53,22 +51,15 @@ wrapper_src="$root/nono/omp-wrapper.sh"
 agents_md_src="$root/nono/AGENTS-sandbox.md"
 local_wrapper_src="$root/nono/local-omp-wrapper.sh"
 agents_local_src="$root/nono/AGENTS-sandbox-local.md"
-nwa_wrapper_src="$root/nono/nwa-omp-wrapper.sh"
-agents_nwa_src="$root/nono/AGENTS-sandbox-nwa.md"
 
 profile_dst=/usr/local/etc/nono/omp.json
 local_profile_dst=/usr/local/etc/nono/local-omp.json
-nwa_profile_dst=/usr/local/etc/nono/nwa-omp.json
 wrapper_dst=/usr/local/bin/omp
 local_wrapper_dst=/usr/local/bin/local-omp
-nwa_wrapper_dst=/usr/local/bin/nwa-omp
 raw_dst=/usr/local/bin/omp-unsandboxed
 
 # Invisible to the daily sandbox (rule 9).
 local_state="$HOME/.omp/profiles/local"
-
-# Also invisible to the daily sandbox. Its known_hosts file lives here (#12).
-nwa_state="$HOME/.omp/profiles/nwa"
 
 # The version is the mise [tools] entry in mise.gza.toml. `mise ls` reads
 # it from the local mise data, with no network. A missing entry stops the
@@ -101,19 +92,7 @@ gen_local_profile() {
   ' "$profile_src"
 }
 
-# The one command that can use ssh. Same build as local-omp, minus the ssh
-# block (#11, #12).
-gen_nwa_profile() {
-  jq '
-    .meta.name = "nwa-omp"
-    | .meta.description = "omp for nwa maintenance: the ssh-capable entry point, state isolated from the daily sandbox"
-    | .filesystem.deny -= ["/usr/bin/ssh"]
-    | .filesystem.deny -= ["$HOME/.omp/profiles"]
-    | .filesystem.deny += ["$HOME/.tsk"]
-  ' "$profile_src"
-}
-
-##### check: prove rules 1 to 12 on this machine ##############################
+##### check: prove rules 1 to 11 on this machine ##############################
 
 check() {
   # Strict mode fails when an installed file differs from the repo. Lenient
@@ -130,8 +109,7 @@ check() {
   # machine a missing folder reads as blocked, so the ALLOW tests below fail
   # before install_stack ever runs. Seatbelt itself ignores existence,
   # and the install creates these dirs again.
-  mkdir -p "$HOME/.tsk" "$HOME/.omp/agent" "$HOME/.omp/profiles/local/agent/memories/mnemopi" \
-           "$HOME/.omp/profiles/nwa/agent/memories/mnemopi"
+  mkdir -p "$HOME/.tsk" "$HOME/.omp/agent" "$HOME/.omp/profiles/local/agent/memories/mnemopi"
 
   nono profile validate "$profile_src" >/dev/null || fail "profile does not validate"
 
@@ -192,35 +170,11 @@ check() {
   local_tsk_why=$(nono why --profile "$gen" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
   case "$local_tsk_why" in DENIED*) ;; *) fail "local-omp can reach the tsk store (${local_tsk_why:-no output})" ;; esac
 
-  # Rules 11 and 12: the daily sandbox blocks ssh, and only nwa-omp can use
-  # ssh. The nwa profile has no network rules, because no part of nono
-  # enforces them for ssh (#12). A .network key there promises rules that no
-  # part enforces.
-  local gen_nwa
-  gen_nwa="$(mktemp)"
-  gen_nwa_profile > "$gen_nwa" || fail "cannot generate the nwa-omp profile"
-  nono profile validate "$gen_nwa" >/dev/null || fail "generated nwa-omp profile does not validate"
-  jq -e 'has("network") | not' "$gen_nwa" >/dev/null \
-    || fail "nwa-omp profile carries a network policy that nothing enforces"
-  local daily_ssh_why nwa_ssh_why nwa_key_why
+  # Rule 11: the daily sandbox blocks ssh, and no entry point re-allows it.
+  # A person who needs ssh runs it attended, outside the sandbox.
+  local daily_ssh_why
   daily_ssh_why=$(nono why --profile "$profile_src" --workdir "$root" --path /usr/bin/ssh 2>&1 || true)
   case "$daily_ssh_why" in DENIED*) ;; *) fail "daily omp can exec ssh (${daily_ssh_why:-no output})" ;; esac
-  nwa_ssh_why=$(nono why --profile "$gen_nwa" --workdir "$root" --path /usr/bin/ssh 2>&1 || true)
-  case "$nwa_ssh_why" in ALLOWED*) ;; *) fail "nwa-omp cannot exec ssh (${nwa_ssh_why:-no output})" ;; esac
-  # Even here the key files stay closed. Sign-in uses the ssh-agent and the
-  # tailnet identity. No profile may read a private key, so rule 6 also holds
-  # for nwa-omp.
-  nwa_key_why=$(nono why --profile "$gen_nwa" --workdir "$root" --path "$HOME/.ssh/id_ecdsa_sk" 2>&1 || true)
-  case "$nwa_key_why" in DENIED*) ;; *) fail "nwa-omp can read the private key (${nwa_key_why:-no output})" ;; esac
-  # Rules 9 and 10 hold for the nwa tree too: the daily sandbox cannot see it,
-  # nwa-omp can read its state, and the shared board stays blocked.
-  local daily_nwa_state_why nwa_state_why nwa_tsk_why
-  daily_nwa_state_why=$(nono why --profile "$profile_src" --workdir "$root" --path "$nwa_state/agent/AGENTS.md" 2>&1 || true)
-  case "$daily_nwa_state_why" in DENIED*) ;; *) fail "daily omp can read nwa state (${daily_nwa_state_why:-no output})" ;; esac
-  nwa_state_why=$(nono why --profile "$gen_nwa" --workdir "$root" --path "$nwa_state/agent/AGENTS.md" 2>&1 || true)
-  case "$nwa_state_why" in ALLOWED*) ;; *) fail "nwa-omp cannot read its own state (${nwa_state_why:-no output})" ;; esac
-  nwa_tsk_why=$(nono why --profile "$gen_nwa" --workdir "$root" --path "$HOME/.tsk" 2>&1 || true)
-  case "$nwa_tsk_why" in DENIED*) ;; *) fail "nwa-omp can reach the tsk store (${nwa_tsk_why:-no output})" ;; esac
 
   # Rule 6 as nono sees it: extends and groups can add access beyond these
   # lists.
@@ -248,22 +202,6 @@ check() {
   grep -q "export OMP_PROFILE=local" "$local_wrapper_src" \
     || fail "local wrapper does not export OMP_PROFILE=local (state isolation, #9)"
 
-  # The nwa wrapper uses wrap, not run (#12). There is no network filter to
-  # host, and wrap keeps the herdr foreground label.
-  grep -q -- "--profile $nwa_profile_dst" "$nwa_wrapper_src" \
-    || fail "nwa wrapper does not pass --profile $nwa_profile_dst (a full path)"
-  grep -q "nono wrap " "$nwa_wrapper_src" \
-    || fail "nwa wrapper does not use 'nono wrap' (it has no network policy to supervise)"
-  grep -q "export HERDR_AGENT=nwa-omp" "$nwa_wrapper_src" \
-    || fail "nwa wrapper does not export HERDR_AGENT=nwa-omp"
-  grep -q "export OMP_PROFILE=nwa" "$nwa_wrapper_src" \
-    || fail "nwa wrapper does not export OMP_PROFILE=nwa (state isolation, #12)"
-  # Quote the pattern. The wrapper text holds "$HOME/..." as text, and the
-  # shell expands it at run time.
-  # shellcheck disable=SC2016
-  grep -q 'UserKnownHostsFile=$HOME/.omp/profiles/nwa/known_hosts' "$nwa_wrapper_src" \
-    || fail "nwa wrapper does not route host keys to the profile-tree known_hosts"
-
   # Rule 9 in the text: the daily profile blocks the tree, and the generated
   # profile must not.
   jq -e '.filesystem.deny | index("$HOME/.omp/profiles")' "$profile_src" >/dev/null \
@@ -278,26 +216,16 @@ check() {
   jq -e '.filesystem.deny | index("$HOME/.tsk")' "$gen" >/dev/null \
     || fail "local-omp profile does not deny the shared tsk store"
 
-  # Rule 11 in the text: the daily profile blocks the ssh binary. The nwa-omp
-  # profile removes exactly that block. local-omp keeps the block, because its
-  # network stays closed.
+  # Rule 11 in the text: the daily profile blocks the ssh binary, and no
+  # profile removes the block. local-omp keeps the inherited deny.
   jq -e '.filesystem.deny | index("/usr/bin/ssh")' "$profile_src" >/dev/null \
     || fail "daily profile does not deny /usr/bin/ssh"
-  jq -e '.filesystem.deny | index("/usr/bin/ssh") | not' "$gen_nwa" >/dev/null \
-    || fail "nwa-omp profile still denies ssh"
   jq -e '.filesystem.deny | index("/usr/bin/ssh")' "$gen" >/dev/null \
     || fail "local-omp profile lost the inherited ssh deny"
 
-  # Rule 12 in the text: the nwa profile reads its state tree and cannot
-  # change the shared board.
-  jq -e '.filesystem.deny | index("$HOME/.omp/profiles") | not' "$gen_nwa" >/dev/null \
-    || fail "nwa-omp profile still denies its own state tree"
-  jq -e '.filesystem.deny | index("$HOME/.tsk")' "$gen_nwa" >/dev/null \
-    || fail "nwa-omp profile does not deny the shared tsk store"
-
   # Rule 6: no profile allows $HOME, ~/.ssh, or secret-manager key paths.
   local pf grants
-  for pf in "$profile_src" "$gen" "$gen_nwa"; do
+  for pf in "$profile_src" "$gen"; do
     grants=$(jq -r '[.filesystem | (.allow // [])[], (.allow_file // [])[], (.read // [])[], (.read_file // [])[]] | join(" ")' "$pf")
     # Quote the loop words. They must match the $HOME text in the profile
     # JSON.
@@ -309,8 +237,8 @@ check() {
 
   # Rule 5 on the installed copies.
   local p
-  for f in "$profile_dst" "$local_profile_dst" "$nwa_profile_dst" \
-           "$wrapper_dst" "$local_wrapper_dst" "$nwa_wrapper_dst" "$raw_dst"; do
+  for f in "$profile_dst" "$local_profile_dst" \
+           "$wrapper_dst" "$local_wrapper_dst" "$raw_dst"; do
     [ -e "$f" ] || { echo "  (not installed yet: $f)"; continue; }
     p=$(stat -f '%Su:%Sg' "$f")
     [ "$p" = "root:wheel" ] || fail "$f is owned by $p, want root:wheel (the agent could edit its own sandbox)"
@@ -326,9 +254,6 @@ check() {
   if [ -e "$local_profile_dst" ] && ! cmp -s "$gen" "$local_profile_dst"; then
     stale="${stale:+$stale, }$local_profile_dst"
   fi
-  if [ -e "$nwa_profile_dst" ] && ! cmp -s "$gen_nwa" "$nwa_profile_dst"; then
-    stale="${stale:+$stale, }$nwa_profile_dst"
-  fi
   if [ -n "$brew_prefix" ] && [ -e "$wrapper_dst" ] \
      && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$wrapper_src") "$wrapper_dst"; then
     stale="${stale:+$stale, }$wrapper_dst"
@@ -336,10 +261,6 @@ check() {
   if [ -n "$brew_prefix" ] && [ -e "$local_wrapper_dst" ] \
      && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$local_wrapper_src") "$local_wrapper_dst"; then
     stale="${stale:+$stale, }$local_wrapper_dst"
-  fi
-  if [ -n "$brew_prefix" ] && [ -e "$nwa_wrapper_dst" ] \
-     && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$nwa_wrapper_src") "$nwa_wrapper_dst"; then
-    stale="${stale:+$stale, }$nwa_wrapper_dst"
   fi
   if [ -e "$raw_dst" ] && ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
     stale="${stale:+$stale, }$raw_dst"
@@ -393,20 +314,9 @@ install_stack() {
   sudo install -o root -g wheel -m 644 "$local_profile" "$local_profile_dst"
   rm -f "$local_profile"
 
-  # nwa-omp.json is the same (#12).
-  nwa_profile="$(mktemp)"
-  gen_nwa_profile > "$nwa_profile"
-  sudo install -o root -g wheel -m 644 "$nwa_profile" "$nwa_profile_dst"
-  rm -f "$nwa_profile"
-
   tmp_wrapper="$(mktemp)"
   sed "s|__BREW_PREFIX__|$brew_prefix|g" "$local_wrapper_src" > "$tmp_wrapper"
   sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$local_wrapper_dst"
-  rm -f "$tmp_wrapper"
-
-  tmp_wrapper="$(mktemp)"
-  sed "s|__BREW_PREFIX__|$brew_prefix|g" "$nwa_wrapper_src" > "$tmp_wrapper"
-  sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$nwa_wrapper_dst"
   rm -f "$tmp_wrapper"
 
   if ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
@@ -429,8 +339,7 @@ install_stack() {
 
   # The git pieces for a closed ~/.ssh: the PUBLIC key of the Secure Enclave
   # handle, and a known_hosts copy. The agent signs with the handle and cannot
-  # read the handle file here. The known_hosts copy starts the nwa-omp
-  # profile-tree file.
+  # read the handle file here.
   if [ -f "$HOME/.ssh/id_ecdsa_sk.pub" ]; then
     cmp -s "$HOME/.ssh/id_ecdsa_sk.pub" "$HOME/.config/git/sign.pub" \
       || command install -m 644 "$HOME/.ssh/id_ecdsa_sk.pub" "$HOME/.config/git/sign.pub"
@@ -455,21 +364,13 @@ install_stack() {
   cmp -s "$agents_local_src" "$local_state/agent/AGENTS.md" \
     || command install -m 644 "$agents_local_src" "$local_state/agent/AGENTS.md"
 
-  # Start nwa-omp's named profile (#12): the same runtime files, plus a
-  # known_hosts file. It starts from the git copy, so GitHub stays pinned on
-  # the first push. Tailscale host keys arrive through accept-new.
-  mkdir -p "$nwa_state/tmp" "$nwa_state/agent"
-  ln -sfn "$HOME/.omp/agent/models.yml" "$nwa_state/agent/models.yml"
-  ln -sfn "$HOME/.omp/agent/config.yml" "$nwa_state/agent/config.yml"
-  ln -sfn "$HOME/.omp/agent/cache" "$nwa_state/agent/cache"
-  ln -sfn "$HOME/.omp/cache" "$nwa_state/cache"
-  if [ ! -e "$nwa_state/known_hosts" ] && [ -f "$HOME/.config/git/known_hosts" ]; then
-    command install -m 600 "$HOME/.config/git/known_hosts" "$nwa_state/known_hosts"
-  fi
-  cmp -s "$agents_nwa_src" "$nwa_state/agent/AGENTS.md" \
-    || command install -m 644 "$agents_nwa_src" "$nwa_state/agent/AGENTS.md"
+  # Retire the nwa-omp install (T54): the ssh-capable entry point is gone.
+  # Unconditional: every path goes, whichever of them still exists.
+  echo "==> Retiring the nwa-omp profile tree and root files"
+  rm -rf "$HOME/.omp/profiles/nwa"
+  sudo rm -f /usr/local/bin/nwa-omp /usr/local/etc/nono/nwa-omp.json
 
-  echo "==> Installed: $(/usr/local/bin/omp-unsandboxed --version), wrapped by $wrapper_dst, $local_wrapper_dst and $nwa_wrapper_dst"
+  echo "==> Installed: $(/usr/local/bin/omp-unsandboxed --version), wrapped by $wrapper_dst and $local_wrapper_dst"
 }
 
 case "${1:-all}" in

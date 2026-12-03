@@ -17,7 +17,7 @@
   "no agent" means the agent has no key loaded; report it, loading is a
   one-time step in an unsandboxed shell:
   `ssh-add -K -S /usr/lib/ssh-keychain.dylib`. Push from an unsandboxed
-  terminal; for nwa maintenance there is a dedicated `nwa-omp` entry point
-  with ssh, started by you, never from here.
+  terminal. No agent entry point has ssh: nwa maintenance is an attended
+  ssh from a terminal, outside the sandbox.
 - Prefer `$TMPDIR` for scratch files.
 - You can read images yourself. Do not use OCR tools.
