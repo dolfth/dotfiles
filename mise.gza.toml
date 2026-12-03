@@ -18,7 +18,7 @@ KIND = "desktop"
 # The llama-swap key reaches the templates as a bootstrap secret, not as an
 # environment variable. The key file stays the source: the bootstrap task
 # seeds it, and each run that renders supplies the value from it:
-#   LLAMA_SWAP_KEY=$(cat ~/.config/llama-swap/api_key) mise bootstrap
+#   LLAMA_SWAP_KEY=(cat ~/.config/llama-swap/api_key) mise bootstrap
 # or an attended mise bootstrap --prompt-secrets. mise never prints the
 # value, and a missing value stops the run before it writes.
 [bootstrap.secrets.llama_swap_key]
