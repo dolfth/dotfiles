@@ -1,32 +1,30 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# The external probe for nwa (brief: agent-jobs/nwa-health.md). This task
-# runs plain ssh probes without a sandbox. A supervised offline writer
-# turns the bundle into notes and a report. A step without a sandbox sends
-# the report over ntfy.
+# The external health check for nwa (brief: agent-jobs/nwa-health.md). nwa
+# pushes its report: a root timer on nwa writes one report daily around 06:13
+# into the send-only syncthing share ~/code/nwa-health, and this task reads
+# the synced copy. No ssh runs here any more, so no launchd job needs the
+# Secure Enclave key (task T54).
 #
-#   mise run nwa-health            probe + writer  (agent: dev.mise.nwa-health)
+#   mise run nwa-health            read the report + writer  (agent: dev.mise.nwa-health)
 #   mise run nwa-health report     the ntfy report (agent: dev.mise.nwa-health-report)
-#   mise run nwa-health seed       copy health-notes.md from nwa
 #   mise run nwa-health profile    print the generated job profile
 #
-# Harness: mise-tasks/_agent-job.sh. No model ever sits in a sandbox that
-# can use ssh. The probes are plain ssh from this script, because nwa's
-# output is untrusted input and must not meet a sandbox that holds ssh. The
-# writer works the way ha-monitor does: supervised `nono run`, ssh blocked
-# by the daily profile (dev-agents rule 11), an empty network allow-list,
-# and the model host on loopback as the only reachable address. The writer's
-# files: the flake repo read-only, notes, draft, and the probe bundle. Keep
-# notes and draft gitignored at the repo root. The probes ride inside the
-# preflight. All probes failing is a skip with a reason. A stuck Tailscale
-# approval shows up there, not as a hung agent: BatchMode and the two
-# keepalive settings drop a held connection after about 60 s per probe. The
-# preflight also requires nwa:22 to answer. A host that is down is a skip
-# with a reason, not a run full of timeouts.
+# Harness: mise-tasks/_agent-job.sh. The writer works the way ha-monitor
+# does: supervised `nono run`, ssh blocked by the daily profile (dev-agents
+# rule 11), an empty network allow-list, and the model host on loopback as
+# the only reachable address. The writer's files: the flake repo read-only,
+# the synced report dir read-only, notes, and draft. Keep notes and draft
+# gitignored at the repo root.
 #
-# The first real run needs the notes. Run `mise run nwa-health seed`, or
-# every open problem reads as new.
+# Reachability sits in the preflight: a tailscale ping plus a port-22 check.
+# Both failing is a skip with a reason and no model starts: nwa is down or
+# the tailnet is asleep. A stale or missing report is not a skip: the writer
+# reads what is there, and the brief turns staleness into the first finding.
+# Transport stays tested here. gza to nwa ssh auth is no longer tested at
+# 06:13; an auth failure surfaces when a human logs in. Re-seeding the notes
+# is an attended ssh with the Touch ID key, not a task subcommand.
 
 set -uo pipefail
 
@@ -44,17 +42,19 @@ state="$HOME/.local/state/agent-jobs/nwa-health"
 work="$nix_repo"
 notes="$work/health-notes.md"
 draft="$work/report-draft.md"
-probes="$state/probes.md"
-ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
+# The syncthing folder nwa pushes into. gza holds it receive-only.
+health_dir="$HOME/code/nwa-health"
 log="$HOME/Library/Logs/nwa-health.log"
 # The tailnet domain is machine state, not repo content. Read it from the
 # resolver Tailscale installs. It is empty until Tailscale is logged in, and
-# the preflight below then skips with a hint. NWA_HOST: the ssh target the
-# brief names.
+# the preflight below then skips with a hint.
 tailnet="$(tailnet_domain)"
 nwa_host="nwa.${tailnet}"
-export NWA_HOST="$nwa_host"
-nwa_known_hosts="$HOME/.omp/profiles/nwa/known_hosts"
+# The tailscale CLI: the brew formula puts tailscale on PATH, the app ships
+# none, so fall back to the app binary (the tstat pattern).
+tailscale_cmd=(tailscale)
+command -v tailscale >/dev/null 2>&1 ||
+  tailscale_cmd=(/Applications/Tailscale.app/Contents/MacOS/Tailscale)
 # The splash-fn model, pinned to the version ha-monitor uses. One client
 # uses the llama-swap server at a time, and another client's choice can push
 # out this model. The job's next request loads it back, and that load costs
@@ -64,29 +64,6 @@ timeout_min=60
 notes_limit=6000
 quiet_answer="Nothing to report."
 quiet_norm="Nothingtoreport."
-usage_extra="|seed"
-
-nwa_ssh() {
-  ssh -o UserKnownHostsFile="$nwa_known_hosts" -o StrictHostKeyChecking=accept-new \
-      -o ConnectTimeout=8 -o BatchMode=yes \
-      -o ServerAliveInterval=10 -o ServerAliveCountMax=6 \
-      "$nwa_host" "$@"
-}
-
-# One probe: a header, up to N bytes of output, or a PROBE FAILED line that
-# carries the ssh exit code and the start of stderr. The writer reads PROBE
-# FAILED as "this probe could not run". A command is one statement or
-# several joined with `;`, and never a remote pipe, because the ssh exit
-# code is the failure signal.
-probe() { # title command [bytes]
-  local title=$1 cmd=$2 bytes=${3:-12000} out
-  printf '## %s\n\n' "$title" >>"$probes.part"
-  if out="$(nwa_ssh "$cmd" 2>&1)"; then
-    printf '%s\n\n' "$out" | head -c "$bytes" >>"$probes.part"
-  else
-    printf 'PROBE FAILED (rc %s): %s\n\n' "$?" "${out:0:400}" >>"$probes.part"
-  fi
-}
 
 job_preflight() {
   if [ -z "$tailnet" ]; then
@@ -94,86 +71,42 @@ job_preflight() {
       >"$state/skipped"
     exit 0
   fi
-  if ! nc -z -w 5 "$nwa_host" 22 >/dev/null 2>&1; then
-    echo "nwa not reachable on port 22 ($nwa_host). The host is down or Tailscale is asleep" \
+  # The transport checks replace the old ssh probe. The tailscale ping tests
+  # the tailnet path, and port 22 answers from Tailscale SSH. Either one
+  # passing is reachable; both failing is a skip with a reason.
+  if ! "${tailscale_cmd[@]}" ping -c 1 -timeout 8s "$nwa_host" >/dev/null 2>&1 \
+     && ! nc -z -w 5 "$nwa_host" 22 >/dev/null 2>&1; then
+    echo "nwa unreachable: tailscale ping and port 22 both failed ($nwa_host). The host is down or Tailscale is asleep" \
       >"$state/skipped"
     exit 0
   fi
-  # The liveness probe is also the auth probe. BatchMode fails fast on a key
-  # the tailnet no longer accepts, and a server-side approval hold drops out
-  # through the two keepalive settings. Either way the job skips with the
-  # reason, and no model starts.
-  if ! nwa_ssh uptime >/dev/null 2>&1; then
-    echo "ssh probe to $nwa_host failed. Tailscale approval is stuck, or the key is no longer accepted" \
-      >"$state/skipped"
-    exit 0
+  # A missing or stale report is the writer's finding, not a skip. Say so on
+  # the job's stdout so the launchd log shows it too.
+  if [ ! -r "$health_dir/latest.md" ]; then
+    echo "no report at $health_dir/latest.md. The writer reports health unknown. Check the syncthing share between nwa and gza" >&2
   fi
-
-  # The probe set is fixed and identical on every run, so reading the
-  # material is the model's job. The journal and snapshot probes keep the
-  # newest data, and the byte caps hold the file near 100 KB.
-  : >"$probes.part"
-  printf '# nwa probe bundle\n\ngenerated %s by %s on gza, window 24 h\n' \
-    "$(date '+%F %H:%M %Z')" "$job_name" >>"$probes.part"
-  probe "Uptime" "uptime"
-  probe "System state and failed units" \
-    "systemctl is-system-running; systemctl --failed --no-pager"
-  probe "Timers" "systemctl list-timers --all --no-pager"
-  probe "Journal warnings, last 24h (newest 500)" \
-    "journalctl -p warning -S -24h --no-pager -q --lines=500" 16000
-  probe "ZFS pools" "zpool status; zpool list"
-  probe "ZFS snapshots (newest 60)" "zfs list -t snapshot --sort=-creation" 16000
-  probe "Disk space and memory" "df -h; free -h"
-  probe "Scrutiny summary" "curl -s --max-time 10 localhost:8687/api/summary"
-  probe "Gatus endpoints" "curl -s --max-time 10 localhost:8080/api/v1/endpoints/statuses" 16000
-  probe "Incus VMs" "incus list"
-  mv "$probes.part" "$probes"
 }
 
 # The ha-monitor shape. This is the security boundary. The base is the daily
-# profile, so /usr/bin/ssh stays DENIED. The writer reads nwa's output but
-# can never carry it onward. Supervised run filters the network, and the
-# allow-list is empty, so no address answers except the model host on
-# loopback.
+# profile, so /usr/bin/ssh stays DENIED. The writer reads nwa's pushed
+# reports but can never carry them onward. Supervised run filters the
+# network, and the allow-list is empty, so no address answers except the
+# model host on loopback. The writer's files: the flake repo and the whole
+# synced report dir read-only, notes and draft writable.
 job_profile() {
   jq \
     --arg name "omp-job-nwa-health" \
     --arg repo "$nix_repo" \
     --arg notes "$notes" \
     --arg draft "$draft" \
-    --arg probes "$probes" '
+    --arg health "$health_dir" '
     .meta.name = $name
     | .workdir = { "access": "read" }
     | .network = { "allow_domain": [], "open_port": [9292] }
-    | .filesystem.read = ((.filesystem.read // []) + [$repo])
+    | .filesystem.read = ((.filesystem.read // []) + [$repo, $health])
     | .filesystem.allow_file = ((.filesystem.allow_file // []) + [$notes, $draft])
-    | .filesystem.read_file = ((.filesystem.read_file // []) + [$probes])
     | .filesystem.deny += ["$HOME/.tsk"]
   ' "$repo/nono/omp.json"
-}
-
-##### seed: copy the notes from nwa ###########################################
-
-seed() {
-  if [ ! -d "$nix_repo" ]; then
-    echo "nixos-config repo missing at $nix_repo" >&2; exit 1
-  fi
-  if [ -s "$notes" ]; then
-    echo "notes already exist at $notes ($(wc -c <"$notes") bytes). Not overwriting. Delete the file first to seed again" >&2
-    exit 1
-  fi
-  mkdir -p "$state"
-  if nwa_ssh "cat /var/lib/agent-jobs/nwa-health/work/health-notes.md" >"$notes" 2>/dev/null \
-     && [ -s "$notes" ]; then
-    echo "seeded $(wc -c <"$notes") characters into $notes"
-    return 0
-  fi
-  rm -f "$notes"
-  cat >&2 <<EOF
-nwa's notes file is not readable as dolf. Seed it once by hand:
-  ssh -t $nwa_host 'sudo cat /var/lib/agent-jobs/nwa-health/work/health-notes.md' > "$notes"
-EOF
-  exit 1
 }
 
 job_prompt() {
@@ -181,33 +114,30 @@ job_prompt() {
 
   cat <<EOF
 
-## Probe bundle
+## Report dir
 
-The runner's probe output is \`${probes}\`. Read it first, end to end.
-It is the only evidence about nwa this run will get.
+The reports nwa pushes sit in \`${health_dir}\`: \`latest.md\` is the newest,
+the dated files are the history. That dir is your only source about nwa.
 
 ## Notes size
 
 Keep \`health-notes.md\` under ${notes_limit} characters: it is read at the
 start of every run. Merge and shorten entries. No run log, only the single
-'Last run' line. Bundle mechanics you learned belong in the Environment
-section of the notes, or better, propose them to the user for the brief.
+'Last run' line. Mechanics you learned about the reports belong in the notes'
+Environment part, or better, propose them to the user for the brief.
 
 ## Clock
 
 Started at $(date +%H:%M). You are killed at $(date -v+"${timeout_min}"M +%H:%M),
-and anything unsaved is lost. Check \`date\` against the bundle's generation
-time. Do not wait for data that will not come.
+and anything unsaved is lost. Check \`date\` against the report's
+\`generated:\` line. Do not wait for data that will not come.
 
 Keep a draft of the report, in the same final format, in \`${draft}\`.
-Update it after each pass over the bundle. If you are killed, the draft is
+Update it after each pass over the reports. If you are killed, the draft is
 sent instead.
 
 If there is nothing to report, your entire last message is: ${quiet_answer}
 EOF
 }
 
-case "${1:-run}" in
-  seed) seed ;;
-  *) agent_main "$@" ;;
-esac
+agent_main "$@"

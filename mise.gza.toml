@@ -148,20 +148,17 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-update-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The external probe of nwa over Tailscale SSH, read-only
-# (mise-tasks/nwa-health). No model may sit in a sandbox that can use ssh,
-# so the probes are scripted ssh and the model only writes the report
-# (dev-agents rule 12).
+# The external health check of nwa from the reports nwa pushes into the
+# syncthing share ~/code/nwa-health (mise-tasks/nwa-health). The job reads
+# the synced copy and runs no ssh, so no launchd job needs the Secure
+# Enclave key any more (T54).
 [bootstrap.macos.launchd.agents.nwa-health]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "nwa-health"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 6, minute = 13 }]
 process_type = "Background"
-# The probes use the Secure Enclave handle to connect. Without the
-# provider, the sk key does not resolve, and every probe fails before it
-# reaches nwa.
-environment = { "PATH" = "{{ vars.launchd_path }}", "SSH_SK_PROVIDER" = "/usr/lib/ssh-keychain.dylib" }
+environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/nwa-health.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health.out.log"
 run_at_load = false
