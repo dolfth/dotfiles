@@ -45,7 +45,9 @@ launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system
 adopt = true
 
 [bootstrap.packages]
-# brew:mise stays: brew owns its upgrades, and min_version gates older mise.
+# mise is not here: mise installs and updates itself from its releases.
+# Interactive hosts run `mise self-update` (the `up` command does it); the
+# gza pull daemon runs --self-update. min_version gates every host.
 "brew:bat" = "latest"
 "brew:dust" = "latest"
 "brew:exiftool" = "latest"
@@ -55,7 +57,6 @@ adopt = true
 "brew:helix" = "latest"
 "brew:jq" = "latest"
 "brew:mas" = "latest"                         # the App Store CLI for the mas: entries below
-"brew:mise" = "latest"
 "brew:mole" = "latest"
 "brew:mosh" = "latest"
 "brew:shellcheck" = "latest"                  # the check task uses it on this repo's scripts

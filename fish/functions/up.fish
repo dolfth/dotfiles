@@ -1,4 +1,4 @@
-function up --description 'Upgrade macOS software: Command Line Tools, mise packages, App Store, mise tools'
+function up --description 'Upgrade macOS software: Command Line Tools, mise itself, brew packages, App Store, mise tools'
     # macOS never installs Command Line Tools updates by itself, and brew
     # refuses to build from source with outdated ones.
     for label in (softwareupdate -l 2>/dev/null | string match -r '(?<=Label: )Command Line Tools.*')
@@ -46,6 +46,12 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise pack
             end
         end
     end
+
+    # mise updates itself from its releases: signature checked, versions
+    # at least 24 h old. Brew no longer owns mise; the package list has no
+    # mise entry. The gza pull daemon keeps its own copy current through
+    # --self-update.
+    mise self-update
 
     # mise owns the declared tool versions. Where modules declare none,
     # `mise upgrade` has nothing to do.

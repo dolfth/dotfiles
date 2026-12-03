@@ -40,8 +40,10 @@ ssh -T git@github.com
 #    Tools first when they are missing.
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# 5. Install mise
-brew install mise
+# 5. Install mise from its own release channel; it lands in ~/.local/bin.
+#    Follow the installer's next steps to put ~/.local/bin on PATH
+#    (fish: fish_add_path ~/.local/bin), then open a new shell.
+curl -fsSL https://mise.run | sh
 
 # 6. Bootstrap the machine; -E names the environment, the machine
 #    name, so mise loads mise.<ENV>.toml; --save-env records the
@@ -116,6 +118,13 @@ git tag -f live && git push -f origin live
 
 To audit coverage, `mise dot files <path>` shows per-file state
 `tracked`/`excluded`/`omitted`/`untracked`/`partial` and why.
+
+mise is no longer a brew package. On a host that still has the brew
+copy: run the step 5 installer, then `brew uninstall mise`. Prove the
+cutover with `command -v mise`: it must report `~/.local/bin/mise`. On
+gza the daemon's own copy (`/usr/local/libexec/mise-real/mise`) is a
+release binary; a brew-copied one is re-seeded the same way, as root.
+`up` runs `mise self-update` and keeps the interactive copy current.
 
 `mise bootstrap --update` fast-forwards `~/.config/mise` with
 `git pull --ff-only` and re-runs the whole bootstrap from the new
