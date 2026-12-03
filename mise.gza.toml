@@ -159,6 +159,22 @@ args = ["-w", "iogpu.wired_limit_mb={{ vars.WIRED_LIMIT_MB }}"]
 run_at_load = true
 kickstart = true
 
+# LuxMini, the menu-bar app for the front LED. Upstream publishes no tap,
+# so brew cannot install it. mise fetches the pinned DMG, verifies the
+# checksum, and installs the bundle. Take both values for a new release
+# from the release's SHA256SUMS.txt
+# (https://github.com/bastiencantet/luxmini-public/releases). adopt takes
+# over the bundle that the earlier mise-tasks/luxmini installed. Never run
+# `mise bootstrap --upgrade` past this entry: the app self-updates through
+# Sparkle, and upgrade would install an older declared version over a
+# newer bundle.
+[bootstrap.packages."macos-app:luxmini"]
+version = "0.5.4"
+url = "https://github.com/bastiencantet/luxmini-public/releases/download/v{{version}}/LuxMini-{{version}}.dmg"
+sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d3532"
+artifact = "LuxMini.app"
+adopt = true
+
 # mise writes the differing values with one sudo pmset -a. The laptop
 # -b/-c split cannot be put here, so it stays in system-check.
 [bootstrap.settings.macos.power]

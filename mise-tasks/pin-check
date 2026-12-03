@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Ask every pinned release asset: the omp binary, the pared tarball with
-# its checksum file, and the LuxMini DMG. When upstream removes or renames
+# Ask every pinned release asset: the omp binary and the pared tarball with
+# its checksum file. When upstream removes or renames
 # one, this task reports it before it breaks a bootstrap on the one machine
 # where that matters. No person has to watch this. The dev.mise.pin-check
 # agent (mise.toml) runs it weekly, every run appends one dated line to
@@ -24,8 +24,6 @@ omp_version=$(printf '%s' "$mise_vars_json" | jq -r '.omp_version // empty')
 [ -n "$omp_version" ] || failures+=("omp: no omp_version var (mise.toml)")
 pared_version=$(printf '%s' "$mise_vars_json" | jq -r '.pared_version // empty')
 [ -n "$pared_version" ] || failures+=("pared: no pared_version var (mise.toml)")
-luxmini_version=$(printf '%s' "$mise_vars_json" | jq -r '.luxmini_version // empty')
-[ -n "$luxmini_version" ] || failures+=("luxmini: no luxmini_version var (mise.toml)")
 
 # Send HEAD to a pinned asset. For removed releases and removed assets
 # GitHub answers 404 after the redirect.
@@ -45,18 +43,13 @@ if [ -n "${pared_version:-}" ]; then
   probe "pared $pared_version" "$pared_base"
   probe "pared $pared_version sha256" "$pared_base.sha256"
 fi
-# The pinned DMG asset. The luxmini task builds the URL from the version in
-# exactly this shape, as pared builds it from its version line.
-[ -n "${luxmini_version:-}" ] && \
-  probe "luxmini $luxmini_version" \
-    "https://github.com/bastiencantet/luxmini-public/releases/download/v$luxmini_version/LuxMini-$luxmini_version.dmg"
 
 # One line per run, with a cap. The log also serves as proof that the
 # schedule still works, so it must always exist and must not grow past
 # usefulness.
 ts=$(date '+%Y-%m-%d %H:%M')
 if [ ${#failures[@]} -eq 0 ]; then
-  line="$ts ok  $checked/$((checked + ${#failures[@]}))  omp $omp_version, pared $pared_version, luxmini $luxmini_version"
+  line="$ts ok  $checked/$((checked + ${#failures[@]}))  omp $omp_version, pared $pared_version"
 else
   line="$ts FAIL $((${#failures[@]})) of $((checked + ${#failures[@]})): $(printf '%s; ' "${failures[@]}")"
 fi

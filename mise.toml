@@ -46,8 +46,6 @@ launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system
 pared_version = "2.2.0"
 omp_version = "19.2.1"
 omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d"  # omp-darwin-arm64
-luxmini_version = "0.5.4"
-luxmini_sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d3532"
 
 [dotfiles]
 "~/.config/git/config" = "git/config"
@@ -125,7 +123,7 @@ keys = [
 # session has only system dirs on PATH. Off macOS the tasks make no changes.
 
 [bootstrap.hooks.pre-packages]
-description = "Write or heal the miserc (fresh Mac), gate the config parse, take the defaults snapshot, bundle the Brewfiles, and install LuxMini (gza)"
+description = "Write or heal the miserc (fresh Mac), gate the config parse, take the defaults snapshot, and bundle the Brewfiles. LuxMini installs as a macos-app package in the gza module"
 # Write the miserc first, then check the config. A misspelled key only
 # warns, so the slow phases must not start until the config parses clean.
 run = """
@@ -163,8 +161,7 @@ fi
 # Config check: mise ignores the warning above by itself. A failing hook
 # stops the run, so the task's exit code is enough.
 mise run config-gate
-# brew cannot install the app. The task warns instead of failing.
-mise run defaults-snapshot && mise run brew-bundle && mise run luxmini
+mise run defaults-snapshot && mise run brew-bundle
 """
 
 [bootstrap.hooks.final]
