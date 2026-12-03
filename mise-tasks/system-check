@@ -113,12 +113,6 @@ if [ "$dock_rc" = 13 ]; then
   killall Dock >/dev/null 2>&1 || echo "  Dock: restart failed. The tile appears when the Dock next starts"
 fi
 
-# Menu bar: the Bluetooth item. It is an int in the per-host controlcenter
-# domain, and 2 means shown. The snapshot reads the same value with
-# -currentHost. Leave Volume manual. Its state sits in per-machine
-# NSKeyedArchiver blobs, keyed by UUID.
-defaults -currentHost write com.apple.controlcenter Bluetooth -int 2
-
 # Manual light or dark mode conflicts with the automatic switch, which
 # mise.toml declares. `defaults delete` exits 1 when the key is already gone.
 if defaults read NSGlobalDomain AppleInterfaceStyle >/dev/null 2>&1; then
@@ -146,17 +140,6 @@ if [ -f "$before_file" ] && [ "$(snap | shasum | awk '{print $1}')" != "$(cat "$
   done
 fi
 
-##### LinearMouse login item (the one non-scriptable UI step) #################
-#
-# "Start at Login" sits in the private login-items (BTM) store. Only the
-# switch inside the app writes it, not linearmouse.json and not defaults.
-# The item survives reboots and reinstalls, so this part only prints a
-# reminder: app present, item missing.
-if [ "$(uname -s)" = "Darwin" ] && [ -d /Applications/LinearMouse.app ] \
-  && ! sfltool dumpbtm 2>/dev/null | grep -q "com.lujjjh.LinearMouse"; then
-  echo "  LinearMouse is not set to start at login: open it and tick 'Start at Login'"
-fi
-
 ##### Sudo part (needs a TTY) #################################################
 
 if [ ! -t 0 ]; then
@@ -167,22 +150,6 @@ fi
 echo "==> System settings (sudo required)"
 sudo -v || { echo "No sudo. Skipping."; exit 0; }
 set -eo pipefail   # After sudo succeeds: stop on real failures.
-
-##### Touch ID for sudo #######################################################
-#
-# Enable the line Apple ships in sudo_local.template. If a future macOS has
-# no template, write the line directly.
-
-if [ ! -f /etc/pam.d/sudo_local ]; then
-  if [ -f /etc/pam.d/sudo_local.template ]; then
-    sudo sed 's/^#auth/auth/' /etc/pam.d/sudo_local.template \
-      | sudo tee /etc/pam.d/sudo_local >/dev/null
-  else
-    printf 'auth       sufficient     pam_tid.so\n' \
-      | sudo tee /etc/pam.d/sudo_local >/dev/null
-  fi
-  echo "  Touch ID for sudo enabled"
-fi
 
 ##### Firewall ################################################################
 #
@@ -244,15 +211,8 @@ sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.serve
 
 ##### Software Update #########################################################
 #
-# Check for updates, and never download or install unasked. Security updates
-# stay automatic. ConfigDataInstall (XProtect, Gatekeeper) and
-# CriticalUpdateInstall (Rapid Response) need no consent. Apple counts point
-# releases as macOS updates, so the install switch stays off.
-sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
-sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload -bool false
-sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
-sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate ConfigDataInstall -bool true
-sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate CriticalUpdateInstall -bool true
+# The machine-wide update policy is declared in mise.toml under
+# [bootstrap.settings.macos.defaults_entries] with scope = "system".
 
 if [ "${KIND:-laptop}" = "desktop" ]; then
 

@@ -377,6 +377,66 @@ key = "NSPreferredWebServices"
 path = ["NSWebServicesProviderWebSearch"]
 value = { "NSDefaultDisplayName" = "DuckDuckGo", "NSProviderIdentifier" = "com.duckduckgo" }
 
+# Software update policy, machine-wide (/Library/Preferences). Check, but
+# download and install nothing unasked. ConfigDataInstall (XProtect,
+# Gatekeeper) and CriticalUpdateInstall (Rapid Response) need no consent.
+# Apple counts point releases as macOS updates, so the install switch stays
+# off.
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.SoftwareUpdate"
+key = "AutomaticCheckEnabled"
+scope = "system"
+value = true
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.SoftwareUpdate"
+key = "AutomaticDownload"
+scope = "system"
+value = false
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.SoftwareUpdate"
+key = "AutomaticallyInstallMacOSUpdates"
+scope = "system"
+value = false
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.SoftwareUpdate"
+key = "ConfigDataInstall"
+scope = "system"
+value = true
+
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.SoftwareUpdate"
+key = "CriticalUpdateInstall"
+scope = "system"
+value = true
+
+# Menu bar: the Bluetooth item, 2 = shown. The domain is per-host. Volume
+# stays manual: its state sits in per-machine NSKeyedArchiver blobs.
+[[bootstrap.settings.macos.defaults_entries]]
+domain = "com.apple.controlcenter"
+key = "Bluetooth"
+host = "current"
+value = 2
+
+# The LinearMouse "Start at Login" item, declared instead of ticked by
+# hand. The list is additive: apps that register themselves keep their
+# entries.
+[bootstrap.settings.macos.login_items]
+apps = ["/Applications/LinearMouse.app"]
+
+# Touch ID for sudo. The one line Apple ships in sudo_local.template,
+# written directly so no TTY and no template are needed.
+[bootstrap.files."/etc/pam.d/sudo_local"]
+os = "macos"
+owner = "root"
+group = "wheel"
+mode = "0644"
+content = """
+auth       sufficient     pam_tid.so
+"""
+
 [bootstrap.remote]
 # The host list for `mise bootstrap remote` (README, Fleet sync). Any
 # machine can start the run. Run with --adopt and --update, so a host behind
