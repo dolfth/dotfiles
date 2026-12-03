@@ -45,8 +45,10 @@ KIND = "desktop"
 # environment variable. The key file stays the source: the bootstrap task
 # seeds it, and each run that renders supplies the value from it:
 #   LLAMA_SWAP_KEY=(cat ~/.config/llama-swap/api_key) mise bootstrap
-# or an attended mise bootstrap --prompt-secrets. mise never prints the
-# value, and a missing value stops the run before it writes.
+# or an attended mise bootstrap --prompt-secrets. The pull daemon supplies
+# it from root's side: /usr/local/etc/mise-pull-secrets.env, sourced by
+# pull/mise-wrapper.sh. mise never prints the value, and a missing value
+# stops the run before it writes.
 [bootstrap.secrets.llama_swap_key]
 env = "LLAMA_SWAP_KEY"
 description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/api_key on gza)"
@@ -231,11 +233,29 @@ value = false
 # again.
 "ui.hide_icon" = true
 
+# These two files render the llama-swap secret, so the root files phase
+# renders them. The account's dotfiles phase cannot see root-only secrets:
+# the pull daemon keeps LLAMA_SWAP_KEY in root's environment, and the
+# account's parts get a fresh environment (mise bootstrap pull docs). The
+# files phase renders as root and writes the account's paths with the
+# account's ownership.
+[bootstrap.files."/Users/dolf/.omp/agent/models.yml"]
+source = "./omp/agent/models.yml.tera"
+template = true
+owner = "dolf"
+group = "staff"
+mode = "0600"
+
+# llama-swap reads this path (--config), never the repo.
+[bootstrap.files."/Users/dolf/.config/llama-swap/config.yaml"]
+source = "./llama-swap/config.yaml.tera"
+template = true
+owner = "dolf"
+group = "staff"
+mode = "0600"
+
 [dotfiles]
 "~/.omp/agent/config.yml" = "omp/agent/config.yml"
-"~/.omp/agent/models.yml" = { source = "omp/agent/models.yml.tera", mode = "template" }
-# llama-swap reads this path (--config), never the repo.
-"~/.config/llama-swap/config.yaml" = { source = "llama-swap/config.yaml.tera", mode = "template" }
 # The file is merged deep over what omlx wrote, so the auth secrets and the
 # model list survive.
 "~/.omlx/settings.json/pinned" = { source = "omlx/settings.json", merge = true, template = "tera" }
