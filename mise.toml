@@ -38,11 +38,6 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 # A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-# The pin-check task asks the release URL once a week. A missing var stops
-# the dev-agents fetch, and never falls back to an old default.
-omp_version = "19.2.1"
-omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d" # omp-darwin-arm64
-
 [tools]
 # pared installs from its GitHub release, and the github backend verifies
 # the published .sha256 sidecar. The entry is the pin; `mise upgrade` bumps
@@ -195,15 +190,19 @@ kickstart = true
 # Calendar clocks only: the check task counts the age of this log, so no
 # login or bootstrap may start the job off-schedule. The cwd must be the
 # repo, or mise finds no tasks. stdout stays out of the summary log.
-[bootstrap.macos.launchd.agents.pin-check]
+# The weekly supply-chain pulse (mise-tasks/audit): available updates and
+# known vulnerabilities for every mise tool. One dated line per run in
+# ~/Library/Logs/audit.log, whose age check part 4 reads as the agent's
+# liveness.
+[bootstrap.macos.launchd.agents.audit]
 program = "{{ system_brew_prefix }}/bin/mise"
-args = ["run", "pin-check"]
+args = ["run", "audit"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ weekday = 3, hour = 9, minute = 30 }]
 process_type = "Background"
 environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/pin-check.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/pin-check.out.log"
+stdout_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
 run_at_load = false
 kickstart = false
 

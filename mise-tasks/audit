@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+#MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
+# The weekly supply-chain pulse for every tool mise installs. mise
+# outdated lists a newer release for every [tools] entry. mise audit looks
+# each installed version up in the OSV.dev database and exits 1 on any
+# advisory. Nothing here acts on what it finds: the log line is the report,
+# and `mise upgrade` is the response. The dev.mise.audit agent (mise.toml)
+# runs it weekly, every run appends one dated line to
+# ~/Library/Logs/audit.log, and part 4 of the check task treats an old log
+# as a failure. Both mise commands ask a remote service, so the run needs
+# the network.
+
+set -uo pipefail # No -e. One line either way.
+
+log="$HOME/Library/Logs/audit.log"
+
+# The outdated count, from the JSON list. A failed mise call reads as no
+# answer, and no answer is not a clean bill of health.
+outdated=$(mise outdated --json 2>/dev/null) || outdated=""
+outdated_count=$(printf '%s' "$outdated" | jq 'length' 2>/dev/null) || outdated_count=""
+
+# mise audit exits 1 when an advisory matches, and prints the advisories.
+audit_out=$(mise audit 2>&1)
+audit_rc=$?
+
+ts=$(date '+%Y-%m-%d %H:%M')
+if [ "$audit_rc" -eq 0 ] && [ -n "$outdated_count" ]; then
+  line="$ts ok  $outdated_count outdated, 0 advisories"
+elif [ "$audit_rc" -ne 0 ]; then
+  line="$ts FAIL mise audit: $(printf '%s\n' "$audit_out" | tail -1)"
+else
+  line="$ts FAIL mise outdated answered nothing"
+fi
+
+# One line per run, with a cap. The log also serves as proof that the
+# schedule still works, so it must always exist and must not grow past
+# usefulness.
+printf '%s\n' "$line" >>"$log"
+if [ "$(wc -l <"$log")" -gt 250 ]; then
+  tail -n 200 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
+fi
+
+echo "$line (log: $log)"
+case "$line" in
+  *FAIL*)
+    # The weekly agent runs in the GUI session without a sandbox, so the
+    # user sees this. Elsewhere osascript fails with no output, and the
+    # exit code speaks.
+    /usr/bin/osascript -e "display notification \"${line#*FAIL }\" with title \"audit: the tool check failed\" sound name \"Basso\"" 2>/dev/null || true
+    exit 1
+    ;;
+esac

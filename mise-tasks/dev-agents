@@ -70,13 +70,12 @@ local_state="$HOME/.omp/profiles/local"
 # Also invisible to the daily sandbox. Its known_hosts file lives here (#12).
 nwa_state="$HOME/.omp/profiles/nwa"
 
-# The wrapper needs a path that brew never changes. The pins are in
-# mise.toml [vars], and the pin-check task tests the asset URLs weekly.
-mise_vars_json="$(mise vars --json)"
-omp_version=$(printf '%s' "$mise_vars_json" | jq -r '.omp_version // empty')
-omp_sha256=$(printf '%s' "$mise_vars_json" | jq -r '.omp_sha256 // empty')
-if [ -z "$omp_version" ] || [ -z "$omp_sha256" ]; then
-  echo "dev-agents: vars.omp_version/omp_sha256 not set (mise.toml)" >&2
+# The version is the mise [tools] entry in mise.gza.toml. `mise ls` reads
+# it from the local mise data, with no network. A missing entry stops the
+# task: the install below would have nothing to copy.
+omp_version=$(mise ls github:can1357/oh-my-pi --json 2>/dev/null | jq -r '.[0].version // empty')
+if [ -z "$omp_version" ]; then
+  echo "dev-agents: github:can1357/oh-my-pi not configured or not installed. Run: mise install" >&2
   exit 1
 fi
 
@@ -411,14 +410,11 @@ install_stack() {
   rm -f "$tmp_wrapper"
 
   if ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
-    echo "==> Fetching omp $omp_version (pinned, checksum-verified)"
-    tmp_bin="$(mktemp)"
-    curl -fL --retry 3 -o "$tmp_bin" \
-      "https://github.com/can1357/oh-my-pi/releases/download/v$omp_version/omp-darwin-arm64"
-    echo "$omp_sha256  $tmp_bin" | shasum -a 256 -c - \
-      || fail "omp binary checksum mismatch. Refusing to install"
-    sudo install -o root -g wheel -m 755 "$tmp_bin" "$raw_dst"
-    rm -f "$tmp_bin"
+    echo "==> Copying omp $omp_version from the mise install (release checksum verified)"
+    mise install github:can1357/oh-my-pi || fail "omp: mise install failed"
+    omp_bin="$(mise which omp)"
+    [ -x "$omp_bin" ] || fail "omp: mise which answered nothing after install"
+    sudo install -o root -g wheel -m 755 "$omp_bin" "$raw_dst"
   fi
 
   # A brew omp on PATH sorts before /usr/local/bin and hides the wrapper.

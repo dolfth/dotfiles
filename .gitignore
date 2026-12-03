@@ -2,7 +2,8 @@
 miserc.local.toml
 # mise's own runtime state.
 *.log
-mise.lock
+# mise.lock and mise.gza.lock are committed on purpose: the locked install
+# contract, checked by CI with `mise lock --check`.
 # omp's config lock. The deployed config is a symlink into the repo, so omp
 # resolves it to the real path and leaves its 0-byte flock sentinel file
 # there. omp leaves it inert when it exits, and every run brings it back.

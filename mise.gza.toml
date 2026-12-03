@@ -15,6 +15,14 @@ WIRED_LIMIT_MB = "98304"
 HOST = "gza"
 KIND = "desktop"
 
+[tools]
+# omp's pin. dev-agents copies this install to the fixed sandbox path
+# under /usr/local. The release publishes SHA256SUMS.txt, and the github
+# backend verifies the download against it. The asset is a bare binary:
+# format reads it as it is, bin names it omp. mise.gza.lock records the
+# URL and the checksum. `mise upgrade` bumps the pin.
+"github:can1357/oh-my-pi" = { version = "19.2.1", asset_pattern = "omp-darwin-arm64", format = "raw", bin = "omp", os = "macos" }
+
 # The llama-swap key reaches the templates as a bootstrap secret, not as an
 # environment variable. The key file stays the source: the bootstrap task
 # seeds it, and each run that renders supplies the value from it:

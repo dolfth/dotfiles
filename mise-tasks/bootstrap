@@ -19,7 +19,7 @@ if command -v timeout >/dev/null 2>&1; then
 else
   lc() { launchctl "$@"; }
 fi
-for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.pin-check \
+for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.audit \
              dev.mise.ha-monitor dev.mise.ha-monitor-report \
              dev.mise.ha-update dev.mise.ha-update-report \
              dev.mise.nwa-health dev.mise.nwa-health-report; do

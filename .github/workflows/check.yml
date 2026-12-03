@@ -41,6 +41,11 @@ jobs:
           # The same task the pre-packages hook and mise-tasks/check call.
           # It fails on a parse error and on unknown fields or keys.
           mise run config-gate
+          # The committed lockfiles must match the config requests. No
+          # download, no registry: the check is offline. The gza arm also
+          # checks mise.gza.lock, the lockfile of the gza environment
+          # file. Generate both with: MISE_ENV=gza mise lock
+          mise lock --check
 
   shellcheck:
     # The runner image ships shellcheck. The command is identical byte for
