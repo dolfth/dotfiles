@@ -22,7 +22,6 @@ if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&
 fi
 
 if [ -n "$fda" ]; then
-  # Mail: attachments show as icons. No reply or send animations.
   defaults write com.apple.mail DisableInlineAttachmentViewing -bool true
   defaults write com.apple.mail DisableReplyAnimations -bool true
   defaults write com.apple.mail DisableSendAnimations -bool true
@@ -30,7 +29,6 @@ if [ -n "$fda" ]; then
   defaults write com.apple.mail AddressesIncludeNameOnPasteboard -bool false
   # Cmd+Enter sends. @ = Cmd, \U21a9 = return. dict-add keeps the other keys.
   defaults write com.apple.mail NSUserKeyEquivalents -dict-add "Send" "@\U21a9"
-  # Drafts group as threads, newest first.
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "DisplayInThreadedMode" -string "yes"
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortedDescending" -string "yes"
   defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortOrder" -string "received-date"
@@ -38,7 +36,7 @@ if [ -n "$fda" ]; then
   defaults write com.apple.TextEdit RichText -int 0
   defaults write com.apple.TextEdit PlainTextEncoding -int 4
   defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
-  # Displays: show the display list in Displays settings
+  # 2 = on.
   defaults write com.apple.Displays-Settings.extension showListByDefault -int 2
   # Safari: the engine id sits in the container, so this id cannot be
   # declared in mise.toml the way the system preference is. A failed write
@@ -190,8 +188,7 @@ fi
 # for the password.
 
 ##### Hostname ################################################################
-# Set all names to HOST (the module var). Without HOST, use the current
-# hostname.
+# All three names follow the module var HOST.
 H="${HOST:-$(scutil --get ComputerName)}"
 sudo scutil --set ComputerName "$H"
 sudo scutil --set HostName "$H"
@@ -250,8 +247,5 @@ fi
 #   - Accessibility for window managers and hotkey tools
 #   - Screen Recording for capture tools
 #   - iCloud sign-in and services
-#
-# LinearMouse "Start at Login" sits here too. Only the switch inside the app
-# can set it, as the check above explains.
 
 echo "==> System settings applied."

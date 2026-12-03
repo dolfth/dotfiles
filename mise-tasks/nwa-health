@@ -23,8 +23,7 @@
 # approval shows up there, not as a hung agent: BatchMode and the two
 # keepalive settings drop a held connection after about 60 s per probe. The
 # preflight also requires nwa:22 to answer. A host that is down is a skip
-# with a reason, not a run full of timeouts. Run 06:13, report 12:03,
-# timeout 60.
+# with a reason, not a run full of timeouts.
 #
 # The first real run needs the notes. Run `mise run nwa-health seed`, or
 # every open problem reads as new.
@@ -110,8 +109,8 @@ job_preflight() {
     exit 0
   fi
 
-  # The bundle. The probe set is fixed and the same on every run. Reading
-  # the material is the model's job. The journal and snapshot probes keep the
+  # The probe set is fixed and identical on every run, so reading the
+  # material is the model's job. The journal and snapshot probes keep the
   # newest data, and the byte caps hold the file near 100 KB.
   : >"$probes.part"
   printf '# nwa probe bundle\n\ngenerated %s by %s on gza, window 24 h\n' \

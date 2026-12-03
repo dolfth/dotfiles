@@ -55,7 +55,7 @@ mise dot ls --json 2>/dev/null | jq -r '.files[].target' | sed "s|^~|$HOME|" > "
 # shellcheck source=mise-tasks/_defaults.sh
 source "$REPO/mise-tasks/_defaults.sh"
 for d in "${_UI_DOMAINS[@]}"; do printf '%s\n' "$d"; done >> "$tmp/repo-domains"
-# brew: installed cask -> bundle id and app name. plutil reads Info.plist.
+# brew: installed cask -> bundle id and app name.
 # `defaults` needs a context that a plain shell does not have.
 brew info --cask --installed --json=v2 2>/dev/null \
   | jq -r '.casks[] | .token as $t | (.artifacts[]? | objects | select(has("app")) | .app[]? | [$t, .] | @tsv)' \

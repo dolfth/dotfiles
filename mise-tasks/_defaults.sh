@@ -14,10 +14,8 @@ _UI_DOMAINS=(
   com.apple.Displays-Settings.extension
 )
 
-# Export the UI domains to stdout. defaults-snapshot hashes this before
-# bootstrap writes the declarative defaults, and system-check hashes it
-# after. Equal hashes mean nothing bootstrap wrote changes what the UI
-# reads, so no restart of Dock, Finder and the rest is needed.
+# Export the UI domains to stdout. defaults-snapshot hashes this before the
+# bootstrap writes, and system-check hashes it after.
 # controlcenter and the per-host NSGlobalDomain live under -currentHost.
 snap() {
   for d in "${_UI_DOMAINS[@]}"; do

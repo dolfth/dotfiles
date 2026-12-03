@@ -89,8 +89,7 @@ for pair in "omlx:8080" "llama-swap:9292"; do
   pid=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)
   if [ -n "$pid" ] && [ -f "${HOME}/Library/LaunchAgents/dev.mise.${name}.plist" ]; then
     owner=$(ps -o comm= -p "$pid" 2>/dev/null || echo "?")
-    # `launchctl print` renders a line "pid = N". The fields are "pid", "=",
-    # "N".
+    # `launchctl print` renders a line "pid = N", so the number is field 3.
     jobpid=$(launchctl print "$gui/dev.mise.${name}" 2>/dev/null | awk '$1 == "pid" {print $3; exit}')
     if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
       echo "  ${name}: agent owns port ${port}"

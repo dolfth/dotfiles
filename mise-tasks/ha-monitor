@@ -10,7 +10,7 @@
 #   mise run ha-monitor profile    print the generated job profile
 #
 # Harness: mise-tasks/_agent-job.sh. Clocks: the two calendar LaunchAgents
-# in mise.gza.toml (04:38 / 12:03). The work dir is the HA repo. Its
+# in mise.gza.toml. The work dir is the HA repo. Its
 # AGENTS.md and .omp/mcp.json give the context. The generated profile gives
 # the repo read and exactly two files write, so a chatty model cannot change
 # deployable files. `nono run` gives the enforcement: the supervised mode
@@ -56,8 +56,7 @@ quiet_norm="Nothingtoreport."
 
 job_preflight() { agent_ha_preflight; }
 
-# Supervised `nono run` enforces the domain allow-list. The context repo is
-# read-only, and exactly two files are writable.
+# Supervised `nono run` enforces the domain allow-list.
 job_profile() {
   jq \
     --arg name "omp-job-ha-monitor" \

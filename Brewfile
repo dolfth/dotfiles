@@ -19,7 +19,7 @@ brew "mas"
 brew "mise"
 brew "mole"
 brew "mosh"
-# shellcheck. The check task uses it on this repo's own scripts.
+# The check task uses it on this repo's own scripts.
 brew "shellcheck"
 brew "starship"
 # syncthing runs as the dev.mise.syncthing launchd agent, not through

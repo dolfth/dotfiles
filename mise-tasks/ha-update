@@ -10,8 +10,8 @@
 #   mise run ha-update profile    print the generated job profile
 #
 # The ha-monitor pattern (mise-tasks/_agent-job.sh). The differences: a
-# weekly clock (run Fri 02:33, report Fri 06:03. That covers 90 min of run
-# plus the restart margin), a window of 8 days for old state instead of
+# weekly clock (the run-to-report gap covers 90 min of run plus the restart
+# margin), a window of 8 days for old state instead of
 # 24 h, REST only with no websockets venv, and no notes across runs. The
 # draft is the only write the agent has. This job changes HA. The network
 # allow-list (HA plus the model ports) is the write guard, and the rule to
@@ -53,10 +53,8 @@ quiet_norm="Noupdatesneeded."
 
 job_preflight() { agent_ha_preflight; }
 
-# Supervised `nono run` enforces the domain allow-list. The repo is
-# read-only and gives the agent its context and token. Exactly one file is
-# writable: the report draft. The network is the write guard. No address is
-# reachable except HA and the model.
+# Supervised `nono run` enforces the domain allow-list. The network is the
+# write guard.
 job_profile() {
   jq \
     --arg name "omp-job-ha-update" \

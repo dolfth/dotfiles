@@ -15,7 +15,8 @@
 #   and the killed marker keeps a timeout apart from a crash.
 # - Report: the ntfy send runs unsandboxed. A clean success sends nothing,
 #   a new failure sends one high-priority message, a failure that lasts
-#   sends at low priority, and recovery sends high again.
+#   resends at low priority, and recovery sends once more at normal
+#   priority.
 #
 # Parameters every job sets: job_name (title for agent, log, and ntfy),
 # repo_label and repo_dir (the repo that gives context to the preflight),
@@ -45,7 +46,6 @@ agent_heartbeat() { # One dated line per run. Part 5 of the check task parses th
   fi
 }
 
-# The archive runs at every exit. This includes a preflight skip.
 agent_archive() {
   local rc=$?
   local run f
@@ -191,8 +191,6 @@ agent_report() {
     run="failed ($(cat result 2>/dev/null || echo "no result"))"; attention=1; ran=1
   fi
 
-  # A run that keeps failing sends one high-priority message, then stays
-  # quiet, and sends one more high-priority message when it recovers.
   failures=$(cat failures 2>/dev/null || echo 0)
   if [ -n "$attention" ]; then
     failures=$((failures + 1)); echo "$failures" >failures

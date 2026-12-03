@@ -64,17 +64,14 @@ local_wrapper_dst=/usr/local/bin/local-omp
 nwa_wrapper_dst=/usr/local/bin/nwa-omp
 raw_dst=/usr/local/bin/omp-unsandboxed
 
-# The state tree of local-omp. The daily sandbox cannot see it, because of
-# rule 9.
+# Invisible to the daily sandbox (rule 9).
 local_state="$HOME/.omp/profiles/local"
 
-# The state tree of nwa-omp. The daily sandbox cannot see it either. Its
-# known_hosts file is here (#12).
+# Also invisible to the daily sandbox. Its known_hosts file lives here (#12).
 nwa_state="$HOME/.omp/profiles/nwa"
 
-# The pinned release and its checksum. The wrapper needs a path that brew
-# never changes. The pins are in mise.toml [vars], and the pin-check task
-# tests the asset URLs once a week.
+# The wrapper needs a path that brew never changes. The pins are in
+# mise.toml [vars], and the pin-check task tests the asset URLs weekly.
 mise_vars_json="$(mise vars --json)"
 omp_version=$(printf '%s' "$mise_vars_json" | jq -r '.omp_version // empty')
 omp_sha256=$(printf '%s' "$mise_vars_json" | jq -r '.omp_sha256 // empty')
@@ -85,7 +82,7 @@ fi
 
 fail() { echo "dev-agents check: $*" >&2; exit 1; }
 
-# The model host. This is vars.omp_base, the same value models.yml.tera uses.
+# vars.omp_base, the same value models.yml.tera uses.
 omp_base() {
   local base
   base="$(mise vars | awk '$1 == "omp_base" { print $2 }')"
@@ -105,9 +102,8 @@ gen_local_profile() {
   ' "$profile_src"
 }
 
-# nwa-omp: the one command that can use ssh (#11, #12). Build it the same way
-# as local-omp's, but remove the daily ssh block and add no network section
-# (#12).
+# The one command that can use ssh. Same build as local-omp, minus the ssh
+# block (#11, #12).
 gen_nwa_profile() {
   jq '
     .meta.name = "nwa-omp"
@@ -254,8 +250,7 @@ check() {
     || fail "local wrapper does not export OMP_PROFILE=local (state isolation, #9)"
 
   # The nwa wrapper uses wrap, not run (#12). There is no network filter to
-  # host, and wrap keeps the herdr foreground label. Check the profile path,
-  # the label, the named state, and the known_hosts path.
+  # host, and wrap keeps the herdr foreground label.
   grep -q -- "--profile $nwa_profile_dst" "$nwa_wrapper_src" \
     || fail "nwa wrapper does not pass --profile $nwa_profile_dst (a full path)"
   grep -q "nono wrap " "$nwa_wrapper_src" \
@@ -313,7 +308,7 @@ check() {
     done
   done
 
-  # Rule 5 on the installed copies: present, current, root:wheel.
+  # Rule 5 on the installed copies.
   local p
   for f in "$profile_dst" "$local_profile_dst" "$nwa_profile_dst" \
            "$wrapper_dst" "$local_wrapper_dst" "$nwa_wrapper_dst" "$raw_dst"; do
@@ -322,8 +317,8 @@ check() {
     [ "$p" = "root:wheel" ] || fail "$f is owned by $p, want root:wheel (the agent could edit its own sandbox)"
   done
 
-  # Compare every installed file with its source. Compare a wrapper after the
-  # brew-prefix substitution, and the raw binary through --version.
+  # A wrapper compares after the brew-prefix substitution, and the raw binary
+  # through --version.
   local stale="" brew_prefix
   brew_prefix="$(brew --prefix 2>/dev/null || true)"
   if [ -e "$profile_dst" ] && ! cmp -s "$profile_src" "$profile_dst"; then
@@ -373,8 +368,7 @@ check() {
 # the install calls below then call this function again. They also start with
 # `command install`.
 install_stack() {
-  # TTY check: a bootstrap run with no person present cannot answer a password
-  # prompt.
+  # A bootstrap run with no person present cannot answer a password prompt.
   if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
     echo "==> dev-agents: the /usr/local install needs sudo and no TTY is attached. Run 'mise run dev-agents' from a terminal."
     return 0
@@ -394,14 +388,13 @@ install_stack() {
   sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$wrapper_dst"
   rm -f "$tmp_wrapper"
 
-  # Build local-omp.json here. Do not store it in the repo (#8).
+  # Do not store the profile in the repo (#8).
   local_profile="$(mktemp)"
   gen_local_profile > "$local_profile"
   sudo install -o root -g wheel -m 644 "$local_profile" "$local_profile_dst"
   rm -f "$local_profile"
 
-  # nwa-omp.json is the same (#12). The build makes it and removes the daily
-  # ssh block inside it.
+  # nwa-omp.json is the same (#12).
   nwa_profile="$(mktemp)"
   gen_nwa_profile > "$nwa_profile"
   sudo install -o root -g wheel -m 644 "$nwa_profile" "$nwa_profile_dst"
@@ -417,7 +410,6 @@ install_stack() {
   sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$nwa_wrapper_dst"
   rm -f "$tmp_wrapper"
 
-  # The pinned omp binary.
   if ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
     echo "==> Fetching omp $omp_version (pinned, checksum-verified)"
     tmp_bin="$(mktemp)"
@@ -435,8 +427,7 @@ install_stack() {
     brew uninstall omp
   fi
 
-  # Create the dirs the profile allows. Seatbelt does not check whether they
-  # exist.
+  # Seatbelt does not check whether an allowed dir exists, so create them.
   mkdir -p "$HOME/.config/herdr" "$HOME/.omp/agent" "$HOME/.cache/nono-tmp/omp" \
            "$HOME/.local/share/uv" "$HOME/.local/bin" "$HOME/.config/git" "$HOME/.tsk"
 
@@ -453,13 +444,13 @@ install_stack() {
       || command install -m 644 "$HOME/.ssh/known_hosts" "$HOME/.config/git/known_hosts"
   fi
 
-  # The sandbox note that omp reads. A blocked action then costs one line to
-  # explain, not an investigation.
+  # omp reads this note, so a blocked action costs one line to explain, not
+  # an investigation.
   cmp -s "$agents_md_src" "$HOME/.omp/agent/AGENTS.md" \
     || command install -m 644 "$agents_md_src" "$HOME/.omp/agent/AGENTS.md"
 
-  # Start local-omp's named profile (#9). Symlinks point at the same rendered
-  # config and caches. These are runtime files only, and no documents.
+  # Start local-omp's named profile (#9). The symlinks carry runtime files
+  # only, no documents.
   mkdir -p "$local_state/tmp" "$local_state/agent"
   ln -sfn "$HOME/.omp/agent/models.yml" "$local_state/agent/models.yml"
   ln -sfn "$HOME/.omp/agent/config.yml" "$local_state/agent/config.yml"

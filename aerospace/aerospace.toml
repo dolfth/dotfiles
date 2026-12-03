@@ -23,13 +23,11 @@ default-root-container-layout = 'tiles'
 default-root-container-orientation = 'auto'
 key-mapping.preset = 'qwerty'
 
-# Mouse follows focus between monitors.
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 persistent-workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
-# Ghostty goes to workspace 1, screen sharing to workspace 9. The bundle ids
-# come from `aerospace list-apps`.
+# The bundle ids come from `aerospace list-apps`.
 on-window-detected = [
     { if = 'test %{app-bundle-id} = com.mitchellh.ghostty', run = 'move-node-to-workspace 1' },
     { if = 'test %{app-bundle-id} = com.apple.ScreenSharing', run = 'move-node-to-workspace 9' },
@@ -88,7 +86,6 @@ alt-shift-tab = 'move-workspace-to-monitor --wrap-around next'
 
 alt-shift-semicolon = 'mode service'
 
-# Every service-mode binding returns to main mode after it acts.
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
 r = ['flatten-workspace-tree', 'mode main'] # reset the layout

@@ -26,11 +26,9 @@ tailnet = "foxhound-insen.ts.net"
 omp_base = "gza.foxhound-insen.ts.net"
 
 # The keys that verify git signatures. The allowed_signers template renders
-# this list. Every host verifies the commits of every other host, and the
-# list includes the nwa key. Since the 2026-11 rotation, the two Mac entries
-# are Secure Enclave sk-ecdsa keys. This list is not the dolfth.keys account
-# list. The nwa key is now a read-only deploy key on the repos it pulls, and
-# nwa left that account. Login uses [bootstrap.ssh.authorized_keys].
+# this list, so every host verifies the commits of every other host. This is
+# not the dolfth.keys account list: the nwa entry is a read-only deploy key,
+# and login uses [bootstrap.ssh.authorized_keys].
 ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
@@ -40,9 +38,8 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 # A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 
-# The pinned GitHub releases that the fetching tasks install. The pin-check
-# task asks the release URLs once a week. Changing a pin is one edit here. A
-# missing var stops the task, and never falls back to an old default.
+# The pin-check task asks the release URLs once a week. A missing var stops
+# the fetching task, and never falls back to an old default.
 pared_version = "2.2.0"
 omp_version = "19.2.1"
 omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d" # omp-darwin-arm64
@@ -96,21 +93,18 @@ task.logs = true
 # command-line-tools apply` does the same job alone.
 command_line_tools = true
 
-# Keys of `mise bootstrap firewall`. state and stealth_mode together keep
-# SSH working. block_all or allow_signed=false cuts SSH, so mise refuses
-# them over an SSH session.
+# state and stealth_mode together keep SSH working. block_all or
+# allow_signed=false cuts SSH, so mise refuses them over an SSH session.
 [bootstrap.macos.firewall]
 state = "enabled"
 stealth_mode = true
 
-# The keys that may log in as dolf: the two Mac keys only. Both are Secure
-# Enclave sk-ecdsa keys since the 2026-11 rotation. nwa is a leaf: it accepts
-# the Mac keys, and no Mac trusts the nwa key. Control of nwa therefore
-# brings control of no other machine. Put a rotated Mac key here and into
-# ssh_keys. exact mode writes only these keys and removes the rest, after a
-# timestamped backup. Over SSH, mise refuses a change that would drop the
-# key the session logged in with. A key added by hand does not survive the
-# next bootstrap.
+# The keys that may log in as dolf. nwa is a leaf: it accepts the Mac keys,
+# and no Mac trusts the nwa key. Control of nwa therefore brings control of
+# no other machine. Put a rotated Mac key here and into ssh_keys. exact mode
+# writes only these keys and removes the rest. Over SSH, mise refuses a
+# change that would drop the key the session logged in with; a key added by
+# hand does not survive the next bootstrap.
 [bootstrap.ssh.authorized_keys.dolf]
 mode = "exact"
 keys = [
@@ -133,7 +127,6 @@ resolve_mise
 # Per-checkout git state, so the bootstrap uses the versioned hooks from
 # mise-tasks/hooks.
 git -C "$repo" config core.hooksPath mise-tasks/hooks 2>/dev/null || true
-# Fresh checkout: select the module that matches this hostname.
 if [ "$(uname -s)" = "Darwin" ]; then
   if [ ! -f "$repo/miserc.local.toml" ]; then
     h=$(scutil --get LocalHostName 2>/dev/null | tr '[:upper:]' '[:lower:]')
@@ -165,8 +158,8 @@ resolve_mise
 mise run herdr-plugins && mise run vscode-extensions && mise run dev-agents && mise run system-check && mise run apple-intelligence && mise run finder-favorites && mise run check
 """
 
-# Background sync on both Macs. launchd carries it, because mise 2026.10.15
-# renders no user-service values.
+# launchd carries the sync, because mise 2026.10.15 renders no user-service
+# values.
 [bootstrap.macos.launchd.agents.syncthing]
 program = "{{ system_brew_prefix }}/opt/syncthing/bin/syncthing"
 args = ["serve", "--no-browser", "--no-restart"]
@@ -177,12 +170,10 @@ stdout_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 kickstart = true
 
-# Tailscale autostart on both Macs. The macsys app creates its login item
-# only from the menu, and its CLI has no flag for it. launchd opens the app
-# at login, and the app reconnects the VPN by itself. -g keeps the window
-# back at login. open exits when the app runs, so the job ends at once.
-# kickstart makes every bootstrap start the app. Tailscale SSH and the nwa
-# work depend on it.
+# The macsys app creates its login item only from the menu, and its CLI has
+# no flag for it. -g keeps the window back at login. open exits when the app
+# runs, so the job ends at once. kickstart makes every bootstrap start the
+# app. Tailscale SSH and the nwa work depend on it.
 [bootstrap.macos.launchd.agents.tailscale]
 program = "/usr/bin/open"
 args = ["-g", "-a", "Tailscale"]
@@ -192,10 +183,9 @@ stdout_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 kickstart = true
 
-# The weekly pin check, on the calendar only. No login or bootstrap starts
-# it off-schedule. check reads the age of its log. The cwd must be the repo,
-# or mise finds no tasks. stdout goes to a separate file, out of the check
-# summary.
+# Calendar clocks only: the check task counts the age of this log, so no
+# login or bootstrap may start the job off-schedule. The cwd must be the
+# repo, or mise finds no tasks. stdout stays out of the summary log.
 [bootstrap.macos.launchd.agents.pin-check]
 program = "{{ system_brew_prefix }}/bin/mise"
 args = ["run", "pin-check"]
@@ -238,13 +228,13 @@ apps = []
 "wvous-bl-corner" = 4
 
 [bootstrap.settings.macos.defaults."com.apple.spaces"]
-# One Space covers all displays. This works better with AeroSpace.
+# One Space over all displays works better with AeroSpace.
 "spans-displays" = true
 
 [bootstrap.settings.macos.defaults."com.apple.WindowManager"]
 # Click wallpaper shows the Desktop only in Stage Manager.
 "EnableStandardClickToShowDesktop" = 0
-# No built-in tiling. AeroSpace manages the windows.
+# AeroSpace manages the windows.
 "EnableTilingByEdgeDrag" = false
 "EnableTopTilingByEdgeDrag" = false
 "EnableTilingOptionAccelerator" = false
@@ -408,14 +398,13 @@ key = "Bluetooth"
 host = "current"
 value = 2
 
-# The LinearMouse "Start at Login" item, declared instead of ticked by
-# hand. The list is additive: apps that register themselves keep their
-# entries.
+# Declared instead of ticked by hand. The list is additive: apps that
+# register themselves keep their entries.
 [bootstrap.settings.macos.login_items]
 apps = ["/Applications/LinearMouse.app"]
 
-# Touch ID for sudo. The one line Apple ships in sudo_local.template,
-# written directly so no TTY and no template are needed.
+# The one line Apple ships in sudo_local.template, written directly so no
+# TTY and no template are needed.
 [bootstrap.files."/etc/pam.d/sudo_local"]
 os = "macos"
 owner = "root"
@@ -426,9 +415,8 @@ auth       sufficient     pam_tid.so
 """
 
 [bootstrap.remote]
-# The host list for `mise bootstrap remote` (README, Fleet sync). Any
-# machine can start the run. Run with --adopt and --update, so a host behind
-# main cannot write an old commit back over the files.
+# Any machine can start the run. Run with --adopt and --update, so a host
+# behind main cannot write an old commit back over the files.
 
 [bootstrap.remote.hosts.mca]
 host = "mca.foxhound-insen.ts.net"
