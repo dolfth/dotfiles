@@ -6,13 +6,15 @@
 # One provider, one endpoint. llama-swap on gza:9292 fronts the GPU pool and
 # runs one model at a time. A pick that is not loaded stops the running
 # engine and loads the picked model before its request answers, so the first
-# request to that model pays the load. apiKey is the pool key, read by
-# exec(). omlx is out of the catalog: installed, no provider entry here.
+# request to that model pays the load. apiKey is the pool key, rendered by
+# secret() from the bootstrap secret llama_swap_key: the key reaches this
+# file at render time, never through an environment variable. omlx is out
+# of the catalog: installed, no provider entry here.
 ---
 providers:
   splash:
     api: openai-completions
-    apiKey: '{{ exec(command="cat $HOME/.config/llama-swap/api_key 2>/dev/null || true") }}'
+    apiKey: '{{ secret(name="llama_swap_key") }}'
     baseUrl: http://{{ vars.omp_base }}:9292/v1
     compat:
       streamFirstEventTimeoutMs: 0

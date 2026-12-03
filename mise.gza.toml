@@ -14,10 +14,16 @@ WIRED_LIMIT_MB = "98304"
 [env]
 HOST = "gza"
 KIND = "desktop"
-# The key file sits outside the repo, and bootstrap creates it on gza only.
-# The templates read the file with exec(). This puts the key in the
-# environment of every task.
-LLAMA_SWAP_KEY = { file = "~/.config/llama-swap/api_key", default = "" }
+
+# The llama-swap key reaches the templates as a bootstrap secret, not as an
+# environment variable. The key file stays the source: the bootstrap task
+# seeds it, and each run that renders supplies the value from it:
+#   LLAMA_SWAP_KEY=$(cat ~/.config/llama-swap/api_key) mise bootstrap
+# or an attended mise bootstrap --prompt-secrets. mise never prints the
+# value, and a missing value stops the run before it writes.
+[bootstrap.secrets.llama_swap_key]
+env = "LLAMA_SWAP_KEY"
+description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/api_key on gza)"
 
 # The main model entry point on port 9292. It runs always. It holds the two
 # llama-swap model servers as child processes and switches them per request.

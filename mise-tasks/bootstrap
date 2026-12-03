@@ -60,14 +60,19 @@ if [ -f "${HOME}/Library/LaunchAgents/dev.mise.nwa-health.plist" ]; then
   mkdir -p "${HOME}/.local/state/agent-jobs/nwa-health"
   echo "  nwa-health: state tree at ~/.local/state/agent-jobs/nwa-health"
 fi
-# The llama-swap API key. It sits outside the repo and gets its first value
-# before any template uses it (README, Desktop services). On a fresh gza the
-# order can miss the first apply. A second bootstrap renders the file, the
-# same re-run path as the miserc file.
+# The llama-swap API key sits outside the repo. A bootstrap that carries the
+# secret in its environment (the wrapper form, mise.gza.toml) seeds the file
+# from it, so the file matches the config.yaml the same run rendered. Without
+# a value in the environment a fresh gza gets a generated key: the next
+# bootstrap, supplied from the file, renders that key everywhere.
 if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   if [ ! -s "${HOME}/.config/llama-swap/api_key" ]; then
     mkdir -p "${HOME}/.config/llama-swap"
-    (umask 077 && printf 'sk-%s\n' "$(openssl rand -hex 32)" >"${HOME}/.config/llama-swap/api_key")
+    if [ -n "${LLAMA_SWAP_KEY:-}" ]; then
+      (umask 077 && printf '%s\n' "${LLAMA_SWAP_KEY}" >"${HOME}/.config/llama-swap/api_key")
+    else
+      (umask 077 && printf 'sk-%s\n' "$(openssl rand -hex 32)" >"${HOME}/.config/llama-swap/api_key")
+    fi
     echo "  llama-swap: API key seeded at ~/.config/llama-swap/api_key"
   fi
 fi

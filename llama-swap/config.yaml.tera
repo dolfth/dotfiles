@@ -4,16 +4,16 @@
 # time. The 96 GiB memory ceiling rejects no request below it, so two
 # resident servers run each other's Metal clients out of memory.
 #
-# This listener faces the tailnet. The API key guards it, and exec() reads
-# the key from ~/.config/llama-swap/api_key at render time. A missing key
-# renders empty, and llama-swap then fails to load with a clear error. The
-# model servers bind loopback only.
+# This listener faces the tailnet. The API key guards it, and secret()
+# renders it from the bootstrap secret llama_swap_key ([bootstrap.secrets]
+# in mise.gza.toml). A missing secret stops the run before mise writes, so
+# an empty key never lands here. The model servers bind loopback only.
 healthCheckTimeout: 600 # the 111 GB flash-next load takes longer than the 120 s default
 logLevel: info
 logTimeFormat: rfc3339
 
 apiKeys:
-  - '{{ exec(command="cat $HOME/.config/llama-swap/api_key 2>/dev/null || true") }}'
+  - '{{ secret(name="llama_swap_key") }}'
 
 models:
   # The keys are the IDs clients request. They match the model names of
