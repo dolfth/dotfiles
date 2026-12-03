@@ -1,7 +1,0 @@
-# Which keys may log in. The login_keys var, the two Mac keys only. nwa is
-# a leaf host: its key verifies commits through ssh_keys and
-# allowed_signers, but it never logs in on a Mac. mise owns the rendered
-# file, and a key added by hand is overwritten. Add a key by editing the
-# var.
-{% for key in vars.login_keys | trim | split(pat="\n") %}{{ key }}
-{% endfor %}

@@ -30,20 +30,9 @@ omp_base = "gza.foxhound-insen.ts.net"
 # list includes the nwa key. Since the 2026-11 rotation, the two Mac entries
 # are Secure Enclave sk-ecdsa keys. This list is not the dolfth.keys account
 # list. The nwa key is now a read-only deploy key on the repos it pulls, and
-# nwa left that account. Login uses login_keys, the narrower list.
+# nwa left that account. Login uses [bootstrap.ssh.authorized_keys].
 ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
-sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
-sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza
-"""
-
-# The keys allowed to log in on the Macs: the two Mac keys only. The
-# ssh/authorized_keys.tera template renders them into ~/.ssh/authorized_keys.
-# Both are Secure Enclave sk-ecdsa keys since the 2026-11 rotation. The list
-# excludes the nwa key, because nwa is a leaf. nwa accepts the Mac keys, and
-# no host trusts the nwa key. Control of nwa therefore brings control of no
-# other machine. Put a rotated Mac key into both vars.
-login_keys = """
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza
 """
@@ -87,7 +76,6 @@ end
 "~/.zshenv" = { source = "zshenv", mode = "copy" }
 "~/.zshrc" = { source = "zshrc", mode = "copy" }
 "~/.ssh/config" = { source = "ssh_config", mode = "copy", permissions = "0600" }
-"~/.ssh/authorized_keys" = { source = "ssh/authorized_keys.tera", mode = "template", permissions = "0600" }
 "~/.config/fish/functions/up.fish" = "fish/functions/up.fish"
 "~/.config/fish/functions/mkd.fish" = "fish/functions/mkd.fish"
 "~/.config/fish/functions/tstat.fish" = "fish/functions/tstat.fish"
@@ -116,6 +104,21 @@ command_line_tools = true
 [bootstrap.macos.firewall]
 state = "enabled"
 stealth_mode = true
+
+# The keys that may log in as dolf: the two Mac keys only. Both are Secure
+# Enclave sk-ecdsa keys since the 2026-11 rotation. nwa is a leaf: it accepts
+# the Mac keys, and no Mac trusts the nwa key. Control of nwa therefore
+# brings control of no other machine. Put a rotated Mac key here and into
+# ssh_keys. exact mode writes only these keys and removes the rest, after a
+# timestamped backup. Over SSH, mise refuses a change that would drop the
+# key the session logged in with. A key added by hand does not survive the
+# next bootstrap.
+[bootstrap.ssh.authorized_keys.dolf]
+mode = "exact"
+keys = [
+  "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca",
+  "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBErO+HMs3aTBWQjsDg604+pgf6cKiH8D87Aiza8hZpceY4GoTw1VZeM5HoJHtUW5E8yocGxdWYQVkkU9c+QpDBYAAAAEc3NoOg== gza",
+]
 
 [bootstrap.hooks]
 # Both hooks run mise through mise-tasks/_path.sh, because a non-login ssh
