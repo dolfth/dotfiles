@@ -123,7 +123,7 @@ keys = [
 # session has only system dirs on PATH. Off macOS the tasks make no changes.
 
 [bootstrap.hooks.pre-packages]
-description = "Write or heal the miserc (fresh Mac), gate the config parse, take the defaults snapshot, and bundle the Brewfiles. LuxMini installs as a macos-app package in the gza module"
+description = "Write the miserc on a fresh Mac, gate the config parse, take the defaults snapshot, and bundle the Brewfiles. LuxMini installs as a macos-app package in the gza module"
 # Write the miserc first, then check the config. A misspelled key only
 # warns, so the slow phases must not start until the config parses clean.
 run = """
@@ -147,15 +147,6 @@ if [ "$(uname -s)" = "Darwin" ]; then
     mods=""
     for f in "$repo"/mise.*.toml; do [ -e "$f" ] || continue; n=${f##*/mise.}; mods="$mods ${n%.toml}"; done
     echo "Wrote $repo/miserc.local.toml with env = [$sel]. Re-run 'mise bootstrap' to load it. If this machine is a named one, pick its module. Available: ${mods# }"
-  elif grep -q '"mac"' "$repo/miserc.local.toml"; then
-    # Repair an old selection that names the retired mac module.
-    hosts=$(sed -nE '/^env = /s/^env = .//p' "$repo/miserc.local.toml" | sed -E 's/].*//; s/"mac", ?//g; s/, ?"mac"//g; s/"mac"//g')
-    {
-      echo '# Per-machine environment selection: which mise.<env>.toml modules to load.'
-      echo '# One host module (mise.<host>.toml); the shared macOS layer is in mise.toml.'
-      echo "env = [$hosts]"
-    } > "$repo/miserc.local.toml"
-    echo "Updated $repo/miserc.local.toml: the mac module now lives in mise.toml. Re-run 'mise bootstrap' to load the selection."
   fi
 fi
 # Config check: mise ignores the warning above by itself. A failing hook
