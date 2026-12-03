@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Fail if the mise config does not parse or holds unknown fields"
+#MISE description="Fail if the mise config does not parse, holds unknown fields, or is not formatted"
 # mise warns about a misspelled key on stderr and continues. A command must
 # fail on it, before the slow phases start. The pre-packages hook, the check
 # task, and the CI workflow all call this task.
@@ -22,4 +22,20 @@ if grep -qE 'unknown (field|key)|did you mean' "$tmp"; then
   exit 1
 fi
 rm -f "$tmp"
+# Editor and CI share one style: the one `mise fmt` writes. A misspelled
+# value is still caught by the parse pass above; here a file that merely
+# drifted from `mise fmt` fails. A host config loads only in its own
+# environment, so every mise.<env>.toml needs its own MISE_ENV run, or this
+# host never reads the other host's file and drift hides.
+fmt_rc=0
+mise fmt --check || fmt_rc=1
+for f in mise.*.toml; do
+  [ -e "$f" ] || continue
+  e="${f#mise.}"; e="${e%.toml}"
+  MISE_ENV="$e" mise fmt --check || fmt_rc=1
+done
+if [ "$fmt_rc" -ne 0 ]; then
+  echo "mise config is not formatted: run mise fmt (and MISE_ENV=<env> mise fmt for the env files)" >&2
+  exit 1
+fi
 echo "config loads clean"

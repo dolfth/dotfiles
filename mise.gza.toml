@@ -33,7 +33,12 @@ description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/a
 # One endpoint, port 9292. Flags, keys, and preload sit in the rendered
 # config. The model server logs arrive here too (logToStdout).
 program = "{{ system_brew_prefix }}/opt/llama-swap/bin/llama-swap"
-args = ["--config", "{{ env.HOME }}/.config/llama-swap/config.yaml", "--listen", "0.0.0.0:9292"]
+args = [
+  "--config",
+  "{{ env.HOME }}/.config/llama-swap/config.yaml",
+  "--listen",
+  "0.0.0.0:9292",
+]
 run_at_load = true
 keep_alive = true
 process_type = "Interactive"

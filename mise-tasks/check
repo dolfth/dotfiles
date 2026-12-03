@@ -4,8 +4,9 @@
 # The repo's own self-test, wired in automatically. The pre-commit and
 # pre-push hooks refuse unchecked trees, and the final hook ends every
 # bootstrap with this task. Five parts:
-#   1. Config: `mise env` must parse clean. A misspelled key normally only
-#      warns, and this part turns that into a failure.
+#   1. Config: `mise env` must parse clean and `mise fmt --check` must find
+#      the files formatted. A misspelled key normally only warns, and this
+#      part turns that into a failure.
 #   2. Shellcheck: every task script, helper, and hook.
 #   3. Idempotence: `mise dot diff` must be empty. A diff means the files
 #      have moved apart from the repo.

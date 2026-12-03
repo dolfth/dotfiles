@@ -45,7 +45,7 @@ launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system
 # missing var stops the task, and never falls back to an old default.
 pared_version = "2.2.0"
 omp_version = "19.2.1"
-omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d"  # omp-darwin-arm64
+omp_sha256 = "43943119837612b2da72250ab7efe22ff8ca239eabebd4f702f34e3a144fdd3d" # omp-darwin-arm64
 
 [dotfiles]
 "~/.config/git/config" = "git/config"

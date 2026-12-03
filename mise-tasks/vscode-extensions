@@ -9,8 +9,13 @@ if ! command -v codium >/dev/null 2>&1; then
   exit 0
 fi
 
+# Mise files keep their own formatter: run the command "Mise: Run mise fmt".
+# Tombi reorders sections and folds TOML 1.1 arrays, and the config gate
+# refuses the result on mise*.toml.
 echo "==> Installing VS Code extensions"
 for ext in \
+  hverlin.mise-vscode \
+  tombi-toml.tombi \
   jeanp413.open-remote-ssh \
   ms-python.python \
   charliermarsh.ruff \
