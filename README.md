@@ -109,6 +109,9 @@ mise dot status
 
 # To commit and push
 git commit -am "…"; git push
+
+# To ship to the gza pull daemon, move the tag it follows
+git tag -f live && git push -f origin live
 ```
 
 To audit coverage, `mise dot files <path>` shows per-file state
@@ -136,13 +139,43 @@ inventory (`mise.toml`) and, on each one, adopts this checkout as its
 checkout so a host behind `main` does not re-apply its stale commit. It
 then runs the full `mise bootstrap` there.
 
+gza converges by itself, with no inbound ssh. `mise bootstrap pull
+install` (root) installed the LaunchDaemon
+`/Library/LaunchDaemons/dev.mise.bootstrap-pull.plist`. It fetches
+`refs/tags/live` every 30 minutes and applies a commit only when a key
+from the `ssh_keys` var signed it and it fast-forwards the last applied
+commit. A failed apply rolls back to the last good commit and retries
+with doubling waits, up to a day. `mise bootstrap pull status` shows
+the applied commit, the last run, and the last error; the state tree is
+`/var/db/mise/bootstrap-pull`. A push to `main` reaches gza only when
+you move `live` to it.
+
+The daemon acts for dolf: Homebrew, per-user defaults, LaunchAgents,
+dotfiles, and tools apply as dolf. Hooks and tasks run as root, so the
+final hook skips its user-task chain in a daemon run. Everything a TTY
+gates -- the sudo parts of `system-check`, the plugin deploys -- stays
+an attended step.
+
+Three root files carry the daemon:
+
+| Path | Role |
+|---|---|
+| `/usr/local/libexec/mise` | The wrapper from `pull/mise-wrapper.sh`. It sources the secrets env, then execs the real binary. Re-install: `sudo install -o root -g wheel -m 755 pull/mise-wrapper.sh /usr/local/libexec/mise` |
+| `/usr/local/etc/mise-pull-secrets.env` | Root 0600. Exports `LLAMA_SWAP_KEY` for the root phases. launchd starts the daemon with a clean environment, `secret()` reads the process environment only, and the account's parts never see root-only secrets. That is why the two secret-bearing configs render in the root files phase |
+| `/usr/local/libexec/mise-real/mise` | The real release binary. `--self-update` keeps it current (release signature checked, 24 h age gate), so no mise upgrade step exists for the daemon. An update replaces this realpath, so the wrapper survives it |
+
+The fetch uses the read-only GitHub deploy key `gza-pull` at
+`/var/root/.ssh/id_ed25519`. Every later `pull install` must pass
+`--mise-bin /usr/local/libexec/mise`, or it re-pins to the real binary
+and drops the wrapper from the plist.
+
 ## Config layout
 
 | File | Loads when | Holds |
 |---|---|---|
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
-| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, `WIRED_LIMIT_MB`, `LLAMA_SWAP_KEY`, the LuxMini macos-app pin and pref, the omp `[tools]` pin |
+| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
@@ -181,14 +214,17 @@ behind.
 | `pi/agent/settings.json` | `~/.pi/agent/settings.json` | merge | gza; the two pinned keys, deep-merged into the file pi writes |
 | `omlx/*.json` | `~/.omlx/` | render + merge | gza; the repo's keys deep-merged into omlx's files, so its own auth keys and model list survive; `settings.json` held 0600 even if recreated |
 | `omp/agent/config.yml` | `~/.omp/agent/config.yml` | symlink | gza; `/settings` changes flow back into the repo: commit them |
-| `omp/agent/models.yml.tera` | `~/.omp/agent/models.yml` | render | gza; the pool's catalog, one endpoint behind llama-swap (see Desktop services) |
-| `llama-swap/config.yaml.tera` | `~/.config/llama-swap/config.yaml` | render | gza; the pool's front door (see Desktop services) |
+| `omp/agent/models.yml.tera` | `~/.omp/agent/models.yml` | root render | gza; the pool's catalog, one endpoint behind llama-swap (see Desktop services). The root files phase renders the key (see Fleet sync) |
+| `llama-swap/config.yaml.tera` | `~/.config/llama-swap/config.yaml` | root render | gza; the pool's front door (see Desktop services). The root files phase renders the key (see Fleet sync) |
 
 Modes: symlink is the mise default; copy writes the file; render expands
-the `.tera` template first; merge rewrites only the repo's keys, at the
-target file's top level, and leaves the app's own keys alone -- the id
-after the target path (`pinned`, `initial`) names the merge, it is not
-a key in the file. `zshenv`/`zshrc` copy where the default would
+the `.tera` template first; root render expands the same template, but
+the root `[bootstrap.files]` phase writes the file at the named owner
+and mode -- the template renders a bootstrap secret, and the account's
+parts never see root-only secrets; merge rewrites only the repo's keys,
+at the target file's top level, and leaves the app's own keys alone --
+the id after the target path (`pinned`, `initial`) names the merge, it
+is not a key in the file. `zshenv`/`zshrc` copy where the default would
 symlink: the omp sandbox denies `~/.zshrc`, and a deny follows a symlink
 into the repo, denying the agent the repo's own copy.
 
@@ -315,6 +351,13 @@ reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
   `keys` list, never on the account, only on its repos as a read-only
   deploy key. Commits signed by an unlisted key fail verification on
   the other hosts.
+- ssh offers only default-named identities (`id_ed25519`, `id_ecdsa`,
+  `id_rsa`), or names an ssh config gives. The pull daemon reads no ssh
+  config, so root's deploy key sits at `/var/root/.ssh/id_ed25519` with
+  a default name. A proof of root's fetch must strip the login shell's
+  identity: `sudo env -i HOME=/var/root PATH=/usr/bin:/bin git
+  ls-remote <url> HEAD`. A plain `sudo git ls-remote` may still reach
+  your agent and prove nothing.
 - mise 2026.12.0 runs every `[bootstrap.directories]` entry through
   the sudo helper. `status` and `--dry-run` need it too, so an entry
   breaks an unattended run. The agent-job state dirs therefore stay
