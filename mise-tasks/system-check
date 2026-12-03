@@ -36,6 +36,8 @@ if [ -n "$fda" ]; then
   defaults write com.apple.TextEdit RichText -int 0
   defaults write com.apple.TextEdit PlainTextEncoding -int 4
   defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
+  # Launch opens a blank document, not the open panel.
+  defaults write com.apple.TextEdit NSShowAppCentricOpenPanelInsteadOfUntitledFile -bool false
   # 2 = on.
   defaults write com.apple.Displays-Settings.extension showListByDefault -int 2
   # Safari: the engine id sits in the container, so this id cannot be
