@@ -59,6 +59,14 @@ else
 fi
 
 echo "== 3. dotfiles idempotence"
+# The dot diff renders every template. The gza templates need the llama-swap
+# secret, and the key file is its source, the same supply as the wrapper line
+# in mise.gza.toml. A run that already carries the value keeps it. The export
+# lives in this task's process only.
+if [ -z "${LLAMA_SWAP_KEY:-}" ] && [ -s "$HOME/.config/llama-swap/api_key" ]; then
+  LLAMA_SWAP_KEY=$(cat "$HOME/.config/llama-swap/api_key")
+  export LLAMA_SWAP_KEY
+fi
 # Sandbox probe. The omp sandbox answers EPERM for the target dir, and
 # `[ -e ]` reads that the same as absence, so ask ls what it saw.
 probe=$(ls "$HOME/.config/starship.toml" 2>&1)
