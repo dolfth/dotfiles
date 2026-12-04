@@ -173,8 +173,8 @@ Three root files carry the daemon:
 
 | Path | Role |
 |---|---|
-| `/usr/local/libexec/mise` | The wrapper from `pull/mise-wrapper.sh`. It sources the secrets env, then execs the real binary. Re-install: `sudo install -o root -g wheel -m 755 pull/mise-wrapper.sh /usr/local/libexec/mise` |
-| `/usr/local/etc/mise-pull-secrets.env` | Root 0600. Exports `LLAMA_SWAP_KEY` for the root phases. launchd starts the daemon with a clean environment, `secret()` reads the process environment only, and the account's parts never see root-only secrets. That is why the two secret-bearing configs render in the root files phase |
+| `/usr/local/libexec/mise` | The wrapper from `pull/mise-wrapper.sh`. It reads the llama-swap key from `/Users/dolf/.config/llama-swap/api_key`, falls back to the secrets file below when that file is absent, then execs the real binary. Re-install: `sudo install -o root -g wheel -m 755 pull/mise-wrapper.sh /usr/local/libexec/mise` |
+| `/usr/local/etc/mise-pull-secrets.env` | Root 0600. Exports `LLAMA_SWAP_KEY` for the root phases. The wrapper reads it only while the key file is absent: the first daemon runs on a fresh host, before the bootstrap task seeds the key file. launchd starts the daemon with a clean environment, `secret()` reads the process environment only, and the account's parts never see root-only secrets. That is why the two secret-bearing configs render in the root files phase |
 | `/usr/local/libexec/mise-real/mise` | The real release binary. `--self-update` keeps it current (release signature checked, 24 h age gate), so no mise upgrade step exists for the daemon. An update replaces this realpath, so the wrapper survives it |
 
 The fetch uses the read-only GitHub deploy key `gza-pull` at
@@ -317,8 +317,11 @@ omlx (port 8080) is installed with RunAtLoad off and stays out of the
 pool: starting it beside a loaded engine breaks the single-tenant rule.
 
 Bootstrap task restarts a dead llama-swap on every run and seeds the
-API key in `~/.config/llama-swap/api_key`, outside this repo. Upgrading
-with `up` restarts llama-swap when the llama-swap or splash keg moves.
+API key in `~/.config/llama-swap/api_key`, outside this repo. That file
+is the single source of the key: the daemon's wrapper reads it at run
+time. Rotate by writing the file, then apply with one bootstrap run. No
+second sync step exists. Upgrading with `up` restarts llama-swap when
+the llama-swap or splash keg moves.
 Logs: `~/Library/Logs/omlx.log` and `~/Library/Logs/llama-swap.log`.
 
 The same box hosts the scheduled omp agent jobs: `ha-monitor` (04:38,
