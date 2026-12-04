@@ -7,10 +7,17 @@
 # PATH for the package phase's own calls.
 resolve_mise() {
   if ! command -v mise >/dev/null 2>&1; then
-    for d in /opt/homebrew/bin /run/current-system/sw/bin "$HOME"/.local/share/mise/bin "$HOME"/.local/bin "$HOME"/.cargo/bin /usr/local/bin; do
+    # /usr/local/libexec first: the pull daemon's pinned, root-owned mise
+    # (the wrapper mise_bin points at). Its launchd PATH omits that dir and
+    # its HOME is /var/root, so every other probe misses. A brew mise is no
+    # longer a fallback: mise left brew (c99b286).
+    for d in /usr/local/libexec /run/current-system/sw/bin "$HOME"/.local/share/mise/bin "$HOME"/.local/bin "$HOME"/.cargo/bin /usr/local/bin /opt/homebrew/bin; do
       [ -x "$d/mise" ] && PATH="$d:$PATH" && break
     done
   fi
+  # Hooks run under -e. Never return non-zero: an unresolved mise must fail
+  # later, loudly, at `mise run`, not silently kill the caller.
+  return 0
 }
 
 # The host identity as the config declares it. The host module's [env]
