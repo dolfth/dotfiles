@@ -16,7 +16,9 @@
 #      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
 #      its own stop.
 # The omp sandbox blocks the dotfile targets, so part 3 skips itself there.
-# Run this task from a normal shell for it to mean anything.
+# A root run (the bootstrap end hook) cannot see the user's HOME or the
+# user's gui domain. Parts 3 to 5 report unverifiable there, and never
+# assert. Run this task from a normal shell for it to mean anything.
 
 set -uo pipefail   # No -e. Every part runs and reports, and the exit code adds up the failures at the end.
 
@@ -62,24 +64,31 @@ echo "== 3. dotfiles idempotence"
 # The dot diff renders every template. No dotfile template needs a secret
 # since the llama-swap key files moved to the root files phase
 # (bootstrap.files in mise.gza.toml), so no secret supply lives here.
-# Sandbox probe. The omp sandbox answers EPERM for the target dir, and
-# `[ -e ]` reads that the same as absence, so ask ls what it saw.
-probe=$(ls "$HOME/.config/starship.toml" 2>&1)
-case "$probe" in
-  *"Operation not permitted"*)
-    echo "   ⏭️ sandboxed shell: dotfile targets unreadable. Leg skipped. Run outside the omp sandbox"
-    ;;
-  *)
-    if diff_out=$(mise dot diff 2>&1); then
-      echo "   ✅ no drift: the deployed files match the repo"
-    else
-      printf '%s\n' "$diff_out" | grep -E '^dotfile differs' >&2 || printf '%s\n' "$diff_out" >&2
-      rc=1; echo "   ❌ drift above: mise dotfiles apply (or mise bootstrap) to converge, else commit the live edits"
-    fi
-    ;;
-esac
+if [ "$(id -u)" -eq 0 ]; then
+  echo "   ⚠️ running as root: the dotfiles sit in the user's HOME. Leg skipped. Run as the user"
+else
+  # Sandbox probe. The omp sandbox answers EPERM for the target dir, and
+  # `[ -e ]` reads that the same as absence, so ask ls what it saw.
+  probe=$(ls "$HOME/.config/starship.toml" 2>&1)
+  case "$probe" in
+    *"Operation not permitted"*)
+      echo "   ⏭️ sandboxed shell: dotfile targets unreadable. Leg skipped. Run outside the omp sandbox"
+      ;;
+    *)
+      if diff_out=$(mise dot diff 2>&1); then
+        echo "   ✅ no drift: the deployed files match the repo"
+      else
+        printf '%s\n' "$diff_out" | grep -E '^dotfile differs' >&2 || printf '%s\n' "$diff_out" >&2
+        rc=1; echo "   ❌ drift above: mise dotfiles apply (or mise bootstrap) to converge, else commit the live edits"
+      fi
+      ;;
+  esac
+fi
 
 echo "== 4. audit log freshness"
+if [ "$(id -u)" -eq 0 ]; then
+  echo "   ⚠️ running as root: the agent runs in the user's gui domain (gui/0 is not it). Unverifiable here. Run as the user"
+else
 agent="gui/$(id -u)/dev.mise.audit"
 log="$HOME/Library/Logs/audit.log"
 if ! launchctl print "$agent" >/dev/null 2>&1; then
@@ -121,6 +130,7 @@ else
     rc=1; echo "   ❌ log line carries no parseable date: $last_line" >&2
   fi
 fi
+fi
 
 echo "== 5. agent job logs (gza)"
 # The host test uses HOST, not the readability of the plist. The sandbox
@@ -130,7 +140,9 @@ echo "== 5. agent job logs (gza)"
 # shows. ha-monitor and nwa-health run daily (fresh <=2d), ha-update weekly
 # (<=8d).
 h="$(host_id)"
-if [ -z "$h" ]; then
+if [ "$(id -u)" -eq 0 ]; then
+  echo "   ⚠️ running as root: the job agents live in the user's gui domain. Unverifiable here. Run as the user"
+elif [ -z "$h" ]; then
   echo "   ⏭️ HOST unset, run through mise (the host module sets it): skipped"
 elif [ "$h" != "gza" ]; then
   echo "   ⏭️ not gza (HOST=${h}): skipped"
