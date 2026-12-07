@@ -180,6 +180,19 @@ stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health-report.out.log"
 run_at_load = false
 kickstart = false
 
+# The state trees of the agent jobs. The first run of each job creates its
+# tree too, but the secrets are copied before that run, so the dirs must
+# exist first. mise reads and creates these user-owned dirs without sudo,
+# so an unattended run over ssh works (T53).
+[bootstrap.directories."~/.local/state/agent-jobs/ha-monitor/work"]
+os = "macos"
+
+[bootstrap.directories."~/.local/state/agent-jobs/ha-update"]
+os = "macos"
+
+[bootstrap.directories."~/.local/state/agent-jobs/nwa-health"]
+os = "macos"
+
 # sysctl resets at boot. run_at_load applies the value again, and kickstart
 # covers later changes.
 [bootstrap.macos.launchd.daemons.wired-limit]
