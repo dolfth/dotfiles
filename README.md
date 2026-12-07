@@ -267,7 +267,7 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | Task | Hook | Does |
 |---|---|---|
 | `defaults-snapshot` | pre-packages | hashes the defaults domains the UI reads, before bootstrap writes them |
-| `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the agent state trees and the llama-swap API key. No-op off macOS; on mca it heals audit |
+| `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the llama-swap API key. The agent state trees moved to `[bootstrap.directories]` in `mise.gza.toml`. No-op off macOS; on mca it heals audit |
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
 | `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--12 list in the script's header): the mise-installed omp binary copied to `/usr/local/bin/omp-unsandboxed` when its version moves, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local`/`nwa` state trees seeded. `dev-agents check` is the sudo-free half; the install needs a TTY |
