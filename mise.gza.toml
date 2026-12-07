@@ -221,6 +221,12 @@ tcpkeepalive = true
 # newer). pmset -g custom lists the key, so status reads it back.
 autorestartatconnect = 1
 
+# fdesetup status says On (T51). The recovery key sits in the password
+# manager, never in the repo. The check hard-fails every bootstrap while
+# the disk is unencrypted, so FileVault cannot silently turn off.
+[bootstrap.settings.macos.expect]
+filevault = true
+
 # A true Disabled key makes every Screen Sharing connection fail as
 # "not permitted". system-check reloads the job; the key lives here.
 [[bootstrap.settings.macos.defaults_entries]]

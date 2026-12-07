@@ -8,3 +8,10 @@ icon = "\U000F0322"     # nf-md-laptop
 [env]
 HOST = "mca"
 KIND = "laptop"
+
+# The same guard as on gza (T51): the bootstrap hard-fails while
+# fdesetup status is not On. Enable FileVault in System Settings >
+# Privacy & Security first, and keep the recovery key in the password
+# manager, never in the repo.
+[bootstrap.settings.macos.expect]
+filevault = true
