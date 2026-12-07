@@ -187,8 +187,8 @@ and drops the wrapper from the plist.
 | File | Loads when | Holds |
 |---|---|---|
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
-| `mise.mca.toml` | `mca` selected | the laptop: host identity vars |
-| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin |
+| `mise.mca.toml` | `mca` selected | the laptop: host identity vars and the FileVault expect check |
+| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
@@ -248,19 +248,18 @@ declares, so run it before deleting a declaration, not after.
 
 ### The omp agent sandbox (gza)
 
-There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
- `nwa-omp`. Each is a root:wheel wrapper plus a nono profile under
-`/usr/local` installed by `dev-agents`.
+There are two ways to run omp in a nono sandbox: `omp` and `local-omp`.
+Each is a root:wheel wrapper plus a nono profile under `/usr/local`
+installed by `dev-agents`. The ssh-capable `nwa-omp` is retired: nwa
+pushes its health report over syncthing, so no entry needs ssh (T54).
 
 | Source | Target | Notes |
 |---|---|---|
 | `nono/omp.json` | `/usr/local/etc/nono/omp.json` | the daily Seatbelt profile, installed by copy since the agent must not edit its own sandbox. Denies `~/.omp/profiles` (the offline profiles' state) and `/usr/bin/ssh` |
 | generated from `omp.json` + `vars.omp_base` | `/usr/local/etc/nono/local-omp.json` | the offline profile: allow-list of the model host only, so the two profiles cannot drift |
-| generated from `omp.json` | `/usr/local/etc/nono/nwa-omp.json` | the ssh-capable nwa profile: undoes the ssh deny, denies `~/.tsk`, carries no network policy (invariant 12) |
 | `nono/omp-wrapper.sh` | `/usr/local/bin/omp` | the name on PATH is the wrapper, so `omp` launches are sandboxed; the unsandboxed one is an explicit `omp-unsandboxed` |
 | `nono/local-omp-wrapper.sh` | `/usr/local/bin/local-omp` | offline work: `OMP_PROFILE=local` relocates sessions, logs and memory into `~/.omp/profiles/local`, which the daily profile denies. Runs `nono run` -- the allow-list filter needs the supervisor's proxy |
-| `nono/nwa-omp-wrapper.sh` | `/usr/local/bin/nwa-omp` | the one entry with ssh, exclusively for nwa: start it from the nixos-config checkout; `OMP_PROFILE=nwa`, host keys in the profile tree's own `known_hosts` |
-| `nono/AGENTS-sandbox*.md` | `~/.omp/agent/AGENTS.md` and the two profile trees | the note each agent loads |
+| `nono/AGENTS-sandbox.md` | `~/.omp/agent/AGENTS.md` and the local profile tree | the note each agent loads |
 
 ## Tasks and hooks (`mise-tasks/`)
 
@@ -270,8 +269,8 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the llama-swap API key. The agent state trees moved to `[bootstrap.directories]` in `mise.gza.toml`. No-op off macOS; on mca it heals audit |
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
-| `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--12 list in the script's header): the mise-installed omp binary copied to `/usr/local/bin/omp-unsandboxed` when its version moves, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local`/`nwa` state trees seeded. `dev-agents check` is the sudo-free half; the install needs a TTY |
-| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, hostname, the tailnet resolvers in resolv.conf, the laptop battery/AC pmset split, the FileVault check; the desktop adds the Screen Sharing reload and Remote Login. Firewall, the wired-limit daemon, the desktop power profile, the update policy, the Bluetooth menu item, the Touch ID sudo file, the LinearMouse login item and the Screen Sharing key are bootstrap declarations now. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
+| `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--11 list in the script's header): the mise-installed omp binary copied to `/usr/local/bin/omp-unsandboxed` when its version moves, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local` state tree seeded, the retired `nwa` tree removed. `dev-agents check` is the sudo-free half; the install needs a TTY |
+| `system-check` | final | the non-declarative macOS settings: FDA-gated app defaults, the Downloads Dock tile, hostname, the tailnet resolvers in resolv.conf, the laptop battery/AC pmset split; the desktop adds the Screen Sharing reload and Remote Login. Firewall, the wired-limit daemon, the desktop power profile, the update policy, the Bluetooth menu item, the Touch ID sudo file, the LinearMouse login item, the Screen Sharing key and the FileVault expect check are bootstrap declarations now. The sudo part needs a TTY; Dock/Finder restart only when a domain they read changed |
 | `apple-intelligence` | final | pared, the mise install: every feature off (Siri included), the managed profile kept installed (one System Settings click), downloaded models removed. Apple-silicon macOS 27+ only |
 | `finder-favorites` | final | sidebar Favorites := exactly the visible `$HOME` directories; Finder stores them as an LSSharedFileList archive, so the task writes through that API -- no-interaction flags, 90 s watchdog, a converged list is a no-op |
 | `inventory` | manual (Macs) | the diffable manifest of this Mac's app state, each line annotated with its owner (`repo`, `brew:<token>`, `sync`, `?`); the diff of the two Macs is the transfer backlog. Refuses inside the omp sandbox -- run it in a terminal |
@@ -279,7 +278,7 @@ There are three ways to run omp in a nono sandbox: `omp`, `local-omp`,
 | `audit` | weekly agent (Macs, Wed 09:30) | the supply-chain pulse: `mise outdated` lists a newer release for every `[tools]` entry, `mise audit` matches every installed version against OSV.dev and fails on any advisory. One heartbeat line per run in `~/Library/Logs/audit.log`, whose age `check` reads as the agent's liveness; a failure raises a notification. `mise upgrade` is the response |
 | `ha-monitor` | daily agents (gza) | the read-only Home Assistant check: the HA repo is the work dir (its AGENTS.md and read-only MCP are the context), only the notes and the report draft writable (brief: `agent-jobs/ha-monitor.md`). State and the shared harness (`report`, `profile`, dry-run) live in `~/.local/state/agent-jobs/` and `mise-tasks/_agent-job.sh` |
 | `ha-update` | weekly agents (gza) | installs pending HA updates over the API -- ordered, backup-first, stop at the first failure (brief: `agent-jobs/ha-update.md`). It mutates HA: the network allow-list is the write guard |
-| `nwa-health` | daily agents (gza) | probes nwa from gza over Tailscale SSH, read-only (brief: `agent-jobs/nwa-health.md`); the probes are scripted ssh in the task, the model writes notes and report from the bundle only -- supervised, ssh denied, empty allow-list. `mise run nwa-health seed` copies the notes from nwa |
+| `nwa-health` | daily agents (gza) | the external check of nwa without ssh (brief: `agent-jobs/nwa-health.md`): a root timer on nwa writes a report daily into the send-only syncthing share `~/code/nwa-health`, and this task reads the synced copy; the model writes notes and report from it -- supervised, ssh denied, empty allow-list |
 
 Tasks run on every `mise bootstrap`. The macOS-only tasks carry the
 `macos` tag and the gza agent jobs carry `gza`, so a group can be
