@@ -45,6 +45,10 @@ description = "tsk quick capture"
 # equal to the source and `mise dot status` clean.
 [ui]
 agent_panel_sort = "spaces"
+# A window raise forces a full repaint when this is true. The repaint
+# stutters while agents stream output. Trade-off: rare stale pixels can
+# stay until the next real redraw.
+redraw_on_focus_gained = false
 
 # "New worktree" checks out <directory>/<repo>/<branch-slug> as a workspace
 # grouped with its repo, one checkout and one agent per branch. Pinned to
