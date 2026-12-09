@@ -38,11 +38,11 @@ KIND = "desktop"
 [bootstrap.packages]
 # A bare name resolves against the official Homebrew index, and the index
 # answers 404 for a tap formula: up failed on llama-swap. The three server
-# formulae carry their full user/tap/name. nono is official. herdr is
-# official too, and lives in the shared package list: both Macs run it.
+# formulae carry their full user/tap/name. herdr and nono are official.
 "brew:jundot/omlx/omlx" = "latest"
 "brew:incoai/tap/splash" = "latest"
 "brew:mostlygeek/llama-swap/llama-swap" = "latest"
+"brew:herdr" = "latest"
 "brew:nono" = "latest"
 
 # The llama-swap key reaches the templates as a bootstrap secret, not as an
@@ -286,4 +286,7 @@ mode = "0600"
 "~/.omlx/settings.json" = { permissions = "0600" }
 
 "~/.pi/agent/settings.json/pinned" = { source = "pi/agent/settings.json", merge = true }
+# A copy. herdr writes its config file again by itself (reset-keys, the
+# first-run setup).
+"~/.config/herdr/config.toml" = { source = "herdr/config.toml", mode = "copy" }
 

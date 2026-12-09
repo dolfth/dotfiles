@@ -62,7 +62,6 @@ adopt = true
 "brew:FelixKratz/formulae/borders" = "latest" # aerospace paints its borders
 "brew:fish" = "latest"
 "brew:helix" = "latest"
-"brew:herdr" = "latest"                       # the agent multiplexer; both Macs run their agents in it
 "brew:jq" = "latest"
 "brew:mas" = "latest"                         # the App Store CLI for the mas: entries below
 "brew:mole" = "latest"
@@ -478,10 +477,6 @@ end
 "~/.config/fish/functions/port.fish" = "fish/functions/port.fish"
 "~/.config/linearmouse/linearmouse.json/initial" = { source = "linearmouse.json", merge = "missing" }
 "~/Library/Application Support/com.pais.handy/settings_store.json" = { source = "handy/settings_store.json" }
-# A copy. herdr writes its config file again by itself (reset-keys, the
-# first-run setup), so the values herdr's UI also writes stay pinned in the
-# source file.
-"~/.config/herdr/config.toml" = { source = "herdr/config.toml", mode = "copy" }
 
 [settings]
 # Trust is per machine. This entry travels with the checkout.
