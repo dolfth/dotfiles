@@ -23,9 +23,12 @@ KIND = "desktop"
 # omp's pin. dev-agents copies this install to the fixed sandbox path
 # under /usr/local. The release publishes SHA256SUMS.txt, and the github
 # backend verifies the download against it. The asset is a bare binary:
-# format reads it as it is, bin names it omp. mise.gza.lock records the
-# URL and the checksum. `mise upgrade` bumps the pin.
-"github:can1357/oh-my-pi" = { version = "19.2.1", asset_pattern = "omp-darwin-arm64", format = "raw", bin = "omp", os = "macos" }
+# format reads it as it is. bin must not name it omp: mise puts this tool
+# dir first on PATH, and a staging binary named omp hides the
+# /usr/local/bin nono wrapper (dev-agents). bin names it omp-release
+# instead. mise.gza.lock records the URL and the checksum. `mise upgrade`
+# bumps the pin.
+"github:can1357/oh-my-pi" = { version = "19.2.1", asset_pattern = "omp-darwin-arm64", format = "raw", bin = "omp-release", os = "macos" }
 
 # gza packages: the model servers and the agent stack. The LaunchAgents in
 # this file run the servers, not `brew services`: that starts a second copy

@@ -286,6 +286,13 @@ check() {
     echo "  warning: a brew-managed omp still shadows the wrapper on PATH"
   fi
 
+  # The mise tool dir sorts before /usr/local/bin. Its staging binary is
+  # omp-release, so the name omp must resolve to the wrapper. It does not
+  # resolve there when a tool or a hand copy shadows the wrapper again.
+  omp_resolved=$(command -v omp 2>/dev/null || true)
+  [ "$omp_resolved" = "$wrapper_dst" ] \
+    || echo "  warning: omp resolves to ${omp_resolved:-nothing}, not $wrapper_dst"
+
   echo "dev-agents check: OK"
 }
 
@@ -329,7 +336,7 @@ install_stack() {
   if ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
     echo "==> Copying omp $omp_version from the mise install (release checksum verified)"
     mise install github:can1357/oh-my-pi || fail "omp: mise install failed"
-    omp_bin="$(mise which omp)"
+    omp_bin="$(mise which omp-release)"
     [ -x "$omp_bin" ] || fail "omp: mise which answered nothing after install"
     sudo install -o root -g wheel -m 755 "$omp_bin" "$raw_dst"
   fi
