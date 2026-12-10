@@ -15,9 +15,10 @@
 # job never deletes files on the card.
 #
 # Configuration:
-# - sd-backup.list at the repo root: one path per line, relative to
-#   $HOME. rsync -R mirrors the $HOME tree on the card. The job ignores
-#   blank lines and lines that start with #.
+# - sd-backup.local.list at the repo root: one path per line, relative
+#   to $HOME. The file is gitignored: document names stay off GitHub.
+#   rsync -R mirrors the $HOME tree on the card. The job ignores blank
+#   lines and lines that start with #.
 # - The volume name is `volume` below. SD_BACKUP_VOLUME overrides it.
 # - Test seam: SD_BACKUP_LIST and SD_BACKUP_DEST replace the list and
 #   the destination. They also skip the mount check. A destination under
@@ -35,7 +36,7 @@
 set -uo pipefail   # No -e. One bad source must not stop the rest.
 
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
-list="${SD_BACKUP_LIST:-$repo_dir/sd-backup.list}"
+list="${SD_BACKUP_LIST:-$repo_dir/sd-backup.local.list}"
 volume="${SD_BACKUP_VOLUME:-DOCUMENT}"
 log="$HOME/Library/Logs/sd-backup.log"
 rsync_bin="$(command -v rsync || echo /usr/bin/rsync)"

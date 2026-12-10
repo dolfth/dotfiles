@@ -1,5 +1,8 @@
 # Per-machine config. Holds which environment modules to load, see README.
 miserc.local.toml
+# The SD backup source list. It names personal documents, so it stays out
+# of git entirely.
+sd-backup.local.list
 # mise's own runtime state.
 *.log
 # mise.lock and mise.gza.lock are committed on purpose: the locked install
