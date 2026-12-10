@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+#MISE tags=["macos"]
+#MISE skip_if="test $(uname) != Darwin"
+# Mini backup of important documents to an SD card.
+# Agent: com.github.dolfth.sd-backup. Its plist is a [bootstrap.files]
+# entry in mise.toml. The mise launchd schema has no start_on_mount key.
+# The upstream request is jdx/mise#16666.
+#
+# launchd starts this job on every filesystem mount and at login. That
+# trigger is coarse. The guard below is the filter. With the card away,
+# the job exits at once. It logs nothing and notifies nothing. With the
+# card mounted, the job copies the source list to <card>/backup. It then
+# sends one macOS notification with the result. On full success, the job
+# ejects the card. On any failure, the card stays mounted for you. The
+# job never deletes files on the card.
+#
+# Configuration:
+# - sd-backup.list at the repo root: one path per line, relative to
+#   $HOME. rsync -R mirrors the $HOME tree on the card. The job ignores
+#   blank lines and lines that start with #.
+# - The volume name is `volume` below. SD_BACKUP_VOLUME overrides it.
+# - Test seam: SD_BACKUP_LIST and SD_BACKUP_DEST replace the list and
+#   the destination. They also skip the mount check. A destination under
+#   /Volumes still ejects, so a disk image can test that path.
+#
+# Limits:
+# - The card is FAT32. One file larger than 4 GiB does not fit. The
+#   card cannot hold symlinks.
+# - Sources inside Documents, Desktop, or Downloads need Full Disk
+#   Access for /bin/bash. Without it the copy fails with EPERM, and the
+#   failure notification says so.
+# - Notifications come from osascript. Allow osascript banners in
+#   System Settings, Notifications.
+
+set -uo pipefail   # No -e. One bad source must not stop the rest.
+
+repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+list="${SD_BACKUP_LIST:-$repo_dir/sd-backup.list}"
+volume="${SD_BACKUP_VOLUME:-DOCUMENT}"
+log="$HOME/Library/Logs/sd-backup.log"
+rsync_bin="$(command -v rsync || echo /usr/bin/rsync)"
+
+note() { # One dated line in the job log. The same line goes to stdout,
+         # so the launchd log holds it too.
+  printf '%s sd-backup %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" | tee -a "$log"
+}
+
+notify() { # $1 is ok or fail. $2 is the message body. Every end path
+           # sends one banner. The message travels through argv, so
+           # quotes and raw bytes cannot break AppleScript.
+  local title sound
+  case "$1" in
+    ok)   title="sd-backup on $(hostname -s)" sound=Glass ;;
+    fail) title="sd-backup FAILED on $(hostname -s)" sound=Ping ;;
+  esac
+  /usr/bin/osascript - "$title" "$2" "$sound" <<'APPLESCRIPT'
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv) sound name (item 3 of argv)
+end run
+APPLESCRIPT
+  note "notify $1: $2"
+}
+
+eject_card() { # Run only after full success. Only a path under /Volumes
+               # can eject. A test destination under /tmp has nothing to
+               # eject.
+  case "$mp" in
+    /Volumes/*) ;;
+    *) return 0 ;;
+  esac
+  if diskutil eject "$mp" >/dev/null 2>>"$log"; then
+    note "ejected $volume"
+  else
+    notify fail "backup of $volume succeeded, but the eject failed. Eject by hand before pulling the card"
+  fi
+}
+
+if [ -n "${SD_BACKUP_DEST:-}" ]; then
+  dest="$SD_BACKUP_DEST"   # test seam: no mount check
+  mp="$(dirname "$dest")"
+else
+  mp="/Volumes/$volume"
+  [ -d "$mp" ] || exit 0   # card away: silent exit
+  # Accept only a removable or ejectable volume. A plain directory with
+  # the volume name must never receive the copy. diskutil info has no
+  # -json flag on this macOS, so plutil reads the plist.
+  plist="$(mktemp)"
+  if ! diskutil info -plist "$mp" >"$plist" 2>/dev/null; then
+    rm -f "$plist"
+    exit 0
+  fi
+  removable="$(plutil -extract Removable raw -o - "$plist" 2>/dev/null || echo false)"
+  ejectable="$(plutil -extract Ejectable raw -o - "$plist" 2>/dev/null || echo false)"
+  rm -f "$plist"
+  if [ "$removable" != "true" ] && [ "$ejectable" != "true" ]; then
+    note "refusing $mp: mounted, but neither removable nor ejectable"
+    notify fail "a volume named $volume mounted, but it is neither removable nor ejectable. The backup refused it"
+    exit 1
+  fi
+  if [ ! -w "$mp" ]; then
+    note "refusing $mp: mounted, but not writable"
+    notify fail "card $volume is mounted, but not writable. Nothing copied"
+    exit 1
+  fi
+  dest="$mp/backup"
+fi
+
+# One run at a time. launchd never starts a second instance of a running
+# job. The lock covers a manual run next to the agent run.
+if command -v flock >/dev/null 2>&1; then
+  mkdir -p "$HOME/.local/state/sd-backup"
+  exec 9>"$HOME/.local/state/sd-backup/lock"
+  flock -n 9 || exit 0
+fi
+
+if [ ! -r "$list" ]; then
+  note "source list unreadable: $list"
+  notify fail "the source list $list is unreadable. Nothing copied"
+  exit 1
+fi
+mkdir -p "$dest" || {
+  note "cannot create $dest"
+  notify fail "cannot create $dest on card $volume"
+  exit 1
+}
+cd "$HOME" || exit 1
+
+copied=0
+failed=0
+missing=""
+sources=0
+while IFS= read -r src || [ -n "$src" ]; do
+  case "$src" in ''|'#'*) continue ;; esac
+  sources=$((sources + 1))
+  case "$src" in
+    /*)
+      note "absolute path refused: $src"
+      failed=$((failed + 1))
+      continue
+      ;;
+  esac
+  if [ ! -e "$src" ]; then
+    missing="$missing $src"
+    continue
+  fi
+  # Do not use -a here. FAT stores no ownership and no permissions.
+  # With -p, every next run would copy all files again. The permission
+  # handling also makes macOS write ._ files to the card. -rltDR is the
+  # same set without the owner, group, and permission parts. openrsync
+  # at /usr/bin accepts it too.
+  out="$("$rsync_bin" -rltDRi -- "$src" "$dest/" 2>&1)"
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    case "$out" in
+      *"Operation not permitted"*)
+        note "EPERM on $src: grant Full Disk Access to /bin/bash" ;;
+      *)
+        note "rsync failed ($rc) on $src: $(printf '%s\n' "$out" | head -1)" ;;
+    esac
+    failed=$((failed + 1))
+    continue
+  fi
+  # LC_ALL=C: a file name can hold raw bytes. sed in a UTF-8 locale
+  # fails on them.
+  n="$(printf '%s\n' "$out" | LC_ALL=C sed '/^[[:space:]]*$/d' | wc -l | tr -d ' ')"
+  copied=$((copied + n))
+done <"$list"
+
+if [ "$sources" -eq 0 ]; then
+  note "source list empty: add paths to $list"
+  notify fail "the source list is empty, so the backup did nothing. Add paths to $list"
+  exit 1
+fi
+# A missing source means the backup is incomplete. Treat it as a
+# failure. The card stays mounted.
+if [ -n "$missing" ]; then
+  note "missing source(s):$missing"
+  failed=$((failed + 1))
+fi
+if [ "$failed" -gt 0 ]; then
+  note "copied $copied item(s) to $volume, $failed failed"
+  notify fail "copied $copied item(s), but $failed of $sources source(s) failed${missing:+ (missing:$missing)}. The card stays mounted; the log holds the lines"
+  exit 0
+fi
+note "copied $copied item(s) to $volume"
+if [ "$copied" -gt 0 ]; then
+  notify ok "backed up $copied item(s) to $volume, card ejected"
+else
+  notify ok "$volume already current, card ejected"
+fi
+eject_card

@@ -151,6 +151,36 @@ stderr_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
 run_at_load = false
 kickstart = false
 
+# SD document backup (mise-tasks/sd-backup). The mise launchd schema has
+# no start_on_mount key (jdx/mise#16666), so this agent is a plist here.
+# The label stays outside dev.mise. mise-tasks/bootstrap loads it.
+[bootstrap.files."~/Library/LaunchAgents/com.github.dolfth.sd-backup.plist"]
+os = "macos"
+mode = "0644"
+template = true
+content = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.github.dolfth.sd-backup</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>{{ env.HOME }}/.config/mise/mise-tasks/sd-backup</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>{{ vars.launchd_path }}</string>
+    </dict>
+    <key>StartOnMount</key><true/>
+    <key>RunAtLoad</key><true/>
+    <key>ProcessType</key><string>Background</string>
+    <key>StandardOutPath</key><string>{{ env.HOME }}/Library/Logs/sd-backup.out.log</string>
+    <key>StandardErrorPath</key><string>{{ env.HOME }}/Library/Logs/sd-backup.out.log</string>
+</dict>
+</plist>
+"""
+
 # state and stealth_mode together keep SSH working. block_all or
 # allow_signed=false cuts SSH, so mise refuses them over an SSH session.
 [bootstrap.macos.firewall]
