@@ -143,11 +143,10 @@ while IFS= read -r src || [ -n "$src" ]; do
     missing="$missing $src"
     continue
   fi
-  # Do not use -a here. FAT stores no ownership and no permissions.
-  # With -p, every next run would copy all files again. The permission
-  # handling also makes macOS write ._ files to the card. -rltDR is the
-  # same set without the owner, group, and permission parts. openrsync
-  # at /usr/bin accepts it too.
+  # Do not use -a. FAT stores no ownership and no permissions. With -p,
+  # every next run would copy all files again and make macOS write ._
+  # files to the card. -rltDR is -a without those parts. openrsync at
+  # /usr/bin accepts it too.
   out="$("$rsync_bin" -rltDRi -- "$src" "$dest/" 2>&1)"
   rc=$?
   if [ $rc -ne 0 ]; then
