@@ -11,7 +11,7 @@ resolve_mise() {
     # (the wrapper mise_bin points at). Its launchd PATH omits that dir and
     # its HOME is /var/root, so every other probe misses. A brew mise is no
     # longer a fallback: mise left brew (c99b286).
-    for d in /usr/local/libexec /run/current-system/sw/bin "$HOME"/.local/share/mise/bin "$HOME"/.local/bin "$HOME"/.cargo/bin /usr/local/bin /opt/homebrew/bin; do
+    for d in /usr/local/libexec /run/current-system/sw/bin "$HOME"/.local/share/mise/bin "$HOME"/.local/bin /usr/local/bin /opt/homebrew/bin; do
       [ -x "$d/mise" ] && PATH="$d:$PATH" && break
     done
   fi
