@@ -57,8 +57,8 @@ description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/a
 # The model entry point. It holds the two model servers as child processes
 # and switches them per request.
 [bootstrap.macos.launchd.agents.llama-swap]
-# Flags, keys, and preload sit in the rendered config. The model server
-# logs arrive here too (logToStdout).
+# Flags, keys, and preload sit in the rendered config. Model server output
+# arrives here too, because that config sets logToStdout: upstream.
 program = "{{ system_brew_prefix }}/opt/llama-swap/bin/llama-swap"
 args = [
   "--config",
