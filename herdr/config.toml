@@ -16,12 +16,6 @@ command = "claude"
 description = "sandboxed claude-code"
 
 [[keys.command]]
-key = "prefix+alt+p"
-type = "pane"
-command = "pi"
-description = "sandboxed pi"
-
-[[keys.command]]
 key = "prefix+alt+o"
 type = "pane"
 command = "omp"

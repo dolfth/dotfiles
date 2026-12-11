@@ -32,17 +32,11 @@ KIND = "desktop"
 
 # gza packages: the model servers and the agent stack. The LaunchAgents in
 # this file run the servers, not `brew services`: that starts a second copy
-# on the same port, throttled. The jundot tap lives at the plain repo name,
-# not homebrew-omlx, so its URL is declared here; mise finds the other taps
-# by name.
-[bootstrap.brew.taps]
-"jundot/omlx" = "https://github.com/jundot/omlx"
-
+# on the same port, throttled. mise finds every tap by name.
 [bootstrap.packages]
 # A bare name resolves against the official Homebrew index, and the index
-# answers 404 for a tap formula: up failed on llama-swap. The three server
+# answers 404 for a tap formula: up failed on llama-swap. The two server
 # formulae carry their full user/tap/name. herdr and nono are official.
-"brew:jundot/omlx/omlx" = "latest"
 "brew:incoai/tap/splash" = "latest"
 "brew:mostlygeek/llama-swap/llama-swap" = "latest"
 "brew:herdr" = "latest"
@@ -61,8 +55,7 @@ env = "LLAMA_SWAP_KEY"
 description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/api_key on gza)"
 
 # The model entry point. It holds the two model servers as child processes
-# and switches them per request. Start omlx by hand only: llama-swap cannot
-# stop a server it did not start, so omlx sits outside that control.
+# and switches them per request.
 [bootstrap.macos.launchd.agents.llama-swap]
 # Flags, keys, and preload sit in the rendered config. The model server
 # logs arrive here too (logToStdout).
@@ -85,18 +78,6 @@ kickstart = true
 # /api/events snapshot line carries no "requests" key, because Go drops the
 # empty array. The key is read at check time.
 restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
-
-[bootstrap.macos.launchd.agents.omlx]
-program = "{{ system_brew_prefix }}/opt/omlx/bin/omlx"
-args = ["serve"]
-run_at_load = false
-keep_alive = false
-process_type = "Interactive"
-working_directory = "{{ env.HOME }}/.omlx"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/omlx.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/omlx.log"
-kickstart = false
 
 # The llama-swap model servers are loopback child processes, not
 # LaunchAgents. Only the port 9292 entry faces the tailnet, and it carries
@@ -279,16 +260,7 @@ mode = "0600"
 
 [dotfiles]
 "~/.omp/agent/config.yml" = "omp/agent/config.yml"
-# The file is merged deep over what omlx wrote, so the auth secrets and the
-# model list survive.
-"~/.omlx/settings.json/pinned" = { source = "omlx/settings.json", merge = true, template = "tera" }
-"~/.omlx/model_settings.json/pinned" = { source = "omlx/model_settings.json", merge = true, template = "tera" }
-"~/.omlx/model_profiles.json/pinned" = { source = "omlx/model_profiles.json", merge = true, template = "tera" }
-# omlx keeps the auth key file at 0600. Keep that mode even when the file
-# is made again.
-"~/.omlx/settings.json" = { permissions = "0600" }
 
-"~/.pi/agent/settings.json/pinned" = { source = "pi/agent/settings.json", merge = true }
 # A copy. herdr writes its config file again by itself (reset-keys, the
 # first-run setup).
 "~/.config/herdr/config.toml" = { source = "herdr/config.toml", mode = "copy" }

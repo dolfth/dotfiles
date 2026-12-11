@@ -8,8 +8,7 @@
 # engine and loads the picked model before its request answers, so the first
 # request to that model pays the load. apiKey is the pool key, rendered by
 # secret() from the bootstrap secret llama_swap_key: the key reaches this
-# file at render time, never through an environment variable. omlx is out
-# of the catalog: installed, no provider entry here.
+# file at render time, never through an environment variable.
 ---
 providers:
   splash:
@@ -21,18 +20,17 @@ providers:
       streamIdleTimeoutMs: 600000
       thinkingFormat: qwen-chat-template
     models:
-    - contextWindow: 157696
+    - contextWindow: 262144
       cost:
         cacheRead: 0
         cacheWrite: 0
         input: 0
         output: 0
-      id: unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL
+      id: unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL
       input:
       - text
-      - image
       maxTokens: 32768
-      name: Qwen3.8 27B (Splash)
+      name: Qwen4 35B A3B (Splash)
       reasoning: true
     - contextWindow: 262144
       cost:

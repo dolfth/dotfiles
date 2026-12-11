@@ -20,12 +20,18 @@ models:
   # splash itself, so the picker ID, splash's --model, and v1/models all
   # agree.
 
-  "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL":
-    # Dynamic 3.0 quantization (17.9 GB) plus the mmproj projector for
-    # vision. --max-memory 30G sets the ceiling of the Metal plan (weights
-    # plus about 128K KV).
-    name: "Qwen3.8 27B (Splash)"
-    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL --port 8000 --host 127.0.0.1 --max-memory 30G --idle-release 3m
+  "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL":
+    # Qwen4-35B-A3B: 35B total, 3B active, 1M native context, 3 points under
+    # Flash-Next on the AA index. --model-dir takes the local files, so no
+    # Hub pull: 30.45 GB of base plus the 21.8 GB n-gram table in shard 2.
+    # --max-memory 56G bounds the Metal plan (weights plus KV at
+    # --max-context 262144), --ple-memory 8G caches table rows and lets the
+    # rest stream. --max-cache-disk 24G stays inside the volume's free space.
+    # splash 1.7.8 serves this family and picks its DFlash2 draft
+    # (RadixArk/Qwen4-35B-A3B-Dflash2) itself, so the first load needs the
+    # network once.
+    name: "Qwen4 35B A3B (Splash)"
+    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL --model-dir /Users/dolf/.cache/t17/stage/UD-Q6_K_XL --port 8000 --host 127.0.0.1 --max-memory 56G --ple-memory 8G --max-context 262144 --idle-release 15m --max-cache-disk 24G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8000
 
   "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL":

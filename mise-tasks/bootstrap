@@ -19,7 +19,7 @@ if command -v timeout >/dev/null 2>&1; then
 else
   lc() { launchctl "$@"; }
 fi
-for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.audit \
+for agent in dev.mise.llama-swap dev.mise.audit \
              com.github.dolfth.sd-backup \
              dev.mise.ha-monitor dev.mise.ha-monitor-report \
              dev.mise.ha-update dev.mise.ha-update-report \
@@ -39,8 +39,8 @@ for agent in dev.mise.omlx dev.mise.llama-swap dev.mise.audit \
       continue
       ;;
   esac
-  # No RunAtLoad means it runs on demand by design. omlx is started by hand.
-  # Self-healing brings back what the operator stopped.
+  # No RunAtLoad means it runs on demand by design. Self-healing brings back
+  # what the operator stopped.
   run_at_load="$(plutil -extract RunAtLoad raw "$plist" 2>/dev/null || true)"
   if [ "$run_at_load" != true ]; then
     echo "  ${agent}: on demand. Left alone, its own task starts it"
@@ -67,24 +67,21 @@ if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   fi
 fi
 
-# Report without changing anything. If another process still holds a port,
+# Report without changing anything. If another process still holds the port,
 # leave the port to that process. An interactive `splash serve` in a
 # terminal, for example, blocks the preload on 9292. KeepAlive starts the
 # agent when that process exits.
-for pair in "omlx:8080" "llama-swap:9292"; do
-  name="${pair%%:*}"
-  port="${pair#*:}"
-  pid=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)
-  if [ -n "$pid" ] && [ -f "${HOME}/Library/LaunchAgents/dev.mise.${name}.plist" ]; then
-    owner=$(ps -o comm= -p "$pid" 2>/dev/null || echo "?")
-    # `launchctl print` renders a line "pid = N", so the number is field 3.
-    jobpid=$(launchctl print "$gui/dev.mise.${name}" 2>/dev/null | awk '$1 == "pid" {print $3; exit}')
-    if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
-      echo "  ${name}: agent owns port ${port}"
-    else
-      echo "  ${name}: port ${port} held by ${owner} (pid ${pid}). The agent takes over when that process exits"
-    fi
+port=9292
+pid=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)
+if [ -n "$pid" ] && [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
+  owner=$(ps -o comm= -p "$pid" 2>/dev/null || echo "?")
+  # `launchctl print` renders a line "pid = N", so the number is field 3.
+  jobpid=$(launchctl print "$gui/dev.mise.llama-swap" 2>/dev/null | awk '$1 == "pid" {print $3; exit}')
+  if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
+    echo "  llama-swap: agent owns port ${port}"
+  else
+    echo "  llama-swap: port ${port} held by ${owner} (pid ${pid}). The agent takes over when that process exits"
   fi
-done
+fi
 
-echo "agent self-heal done (logs: ~/Library/Logs/omlx.log, ~/Library/Logs/llama-swap.log)"
+echo "agent self-heal done (log: ~/Library/Logs/llama-swap.log)"

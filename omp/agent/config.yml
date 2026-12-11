@@ -52,4 +52,4 @@ retry:
   fallbackChains:
     default:
       - splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
-      - splash/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL
+      - splash/unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL

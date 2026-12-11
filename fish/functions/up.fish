@@ -12,8 +12,8 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise itse
     # and kickstart the ones that moved. splash has no agent of its own. A
     # moved splash keg restarts llama-swap, and llama-swap reloads its
     # engines on demand.
-    set -l servers omlx splash llama-swap syncthing
-    set -l agents omlx llama-swap llama-swap syncthing
+    set -l servers splash llama-swap syncthing
+    set -l agents llama-swap llama-swap syncthing
     set -l kegs_before
     if test -n "$brew_prefix"
         for s in $servers
@@ -23,7 +23,7 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise itse
     end
 
     # Upgrades in the brew ecosystem stay with brew. mise cannot evaluate
-    # every tap formula (omlx.rb reads MacOS inside on_macos; mise's
+    # every tap formula (one can read MacOS inside on_macos, and mise's
     # evaluator defines no MacOS constant) and an abort stops the whole
     # manager. mise defers brew-owned casks to brew anyway. brew upgrade
     # covers formulae and casks in one pass, as up did before the
