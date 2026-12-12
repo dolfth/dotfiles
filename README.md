@@ -188,7 +188,7 @@ and drops the wrapper from the plist.
 |---|---|---|
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars and the FileVault expect check |
-| `mise.gza.toml` | `gza` selected | the desktop: the five desktop brew packages (omlx, splash, llama-swap, herdr, nono), the llama-swap (restart gated on pool idle) and omlx LaunchAgents, the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap, omp, omlx and pi configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
+| `mise.gza.toml` | `gza` selected | the desktop: the four desktop brew packages (splash, llama-swap, herdr, nono), the llama-swap LaunchAgent (restart gated on pool idle), the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap and omp configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
@@ -224,8 +224,6 @@ behind.
 | `herdr/config.toml` | `~/.config/herdr/config.toml` | copy | gza; herdr rewrites the file itself (reset-keys, first-run wizard) |
 | `linearmouse.json` | `~/.config/linearmouse/linearmouse.json` | merge | fills only the missing keys; LinearMouse owns the file afterwards |
 | `handy/settings_store.json` | `~/Library/Application Support/com.pais.handy/settings_store.json` | symlink | Handy saves the store with a plain write, so in-app edits land in the repo: commit them. Where Handy already ran, `mise dot add` adopts the live file first |
-| `pi/agent/settings.json` | `~/.pi/agent/settings.json` | merge | gza; the two pinned keys, deep-merged into the file pi writes |
-| `omlx/*.json` | `~/.omlx/` | render + merge | gza; the repo's keys deep-merged into omlx's files, so its own auth keys and model list survive; `settings.json` held 0600 even if recreated |
 | `omp/agent/config.yml` | `~/.omp/agent/config.yml` | symlink | gza; `/settings` changes flow back into the repo: commit them |
 | `omp/agent/models.yml.tera` | `~/.omp/agent/models.yml` | root render | gza; the pool's catalog, one endpoint behind llama-swap (see Desktop services). The root files phase renders the key (see Fleet sync) |
 | `llama-swap/config.yaml.tera` | `~/.config/llama-swap/config.yaml` | root render | gza; the pool's front door (see Desktop services). The root files phase renders the key (see Fleet sync) |
@@ -302,18 +300,15 @@ the heartbeat.
 ## Desktop services (gza)
 
 `llama-swap` (port 9292) is the inference proxy. Its LaunchAgent keeps
-one of the two splash servers for the two Qwen3.8 models resident. The
-27B is on 127.0.0.1:8000, the Flash-Next on 127.0.0.1:8100. A request
-naming the other model ID stops the running engine, loads the requested
-one, then answers. The engines bind loopback; only llama-swap faces the
-tailnet.
+one of the two splash servers resident. The Qwen4 35B is on
+127.0.0.1:8000, the Flash-Next on 127.0.0.1:8100. Qwen4 takes text
+input only; the Flash-Next also takes images. A request naming the
+other model ID stops the running engine, loads the requested one, then
+answers. The engines bind loopback; only llama-swap faces the tailnet.
 
 The GPU wired-memory limit (the 96 GiB fuse, declared as the
 `wired-limit` LaunchDaemon in `mise.gza.toml`) makes the pool
 single-tenant. Loading two OOM-crash each other's Metal clients.
-
-omlx (port 8080) is installed with RunAtLoad off and stays out of the
-pool: starting it beside a loaded engine breaks the single-tenant rule.
 
 Bootstrap task restarts a dead llama-swap on every run and seeds the
 API key in `~/.config/llama-swap/api_key`, outside this repo. That file
@@ -321,7 +316,9 @@ is the single source of the key: the daemon's wrapper reads it at run
 time. Rotate by writing the file, then apply with one bootstrap run. No
 second sync step exists. Upgrading with `up` restarts llama-swap when
 the llama-swap or splash keg moves.
-Logs: `~/Library/Logs/omlx.log` and `~/Library/Logs/llama-swap.log`.
+Logs: `~/Library/Logs/llama-swap.log`. The model server's own output
+lands there too, because the rendered door config sets `logToStdout:
+upstream`.
 
 The same box hosts the scheduled omp agent jobs: `ha-monitor` (04:38,
 reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
