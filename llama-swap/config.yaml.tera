@@ -37,11 +37,13 @@ models:
     # rest stream. --max-cache-disk 24G stays inside the volume's free space.
     # A local prepare asks the Hub for nothing, so the family's DFlash2 draft
     # must be on disk as well. Without --draft-model splash refuses to start:
-    # "cannot resolve RadixArk/Qwen4-35B-A3B-Dflash2 ... preparing local files
-    # asks no Hub". ~/.cache/t17/dl-draft.sh fetches that 769 MB draft into
-    # the HF cache the same way.
+    # "cannot resolve incoai/Qwen4-35B-A3B-DFlash2 ... preparing local files
+    # asks no Hub". The family's draft is incoai/Qwen4-35B-A3B-DFlash2 since
+    # splash 1.8.0: RadixArk's draft, fine-tuned on long-context data. Fetch
+    # with huggingface_hub snapshot_download in splash's bundled python
+    # (/opt/homebrew/opt/splash/libexec/python/bin/python3 -s).
     name: "Qwen4 35B A3B (Splash)"
-    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL --model-dir /Users/dolf/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/400b9113d44de8dfb8541a690aebbeaf8f597d3b/UD-Q6_K_XL --draft-model /Users/dolf/.cache/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2/snapshots/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8 --port 8000 --host 127.0.0.1 --max-memory 56G --ple-memory 8G --max-context 262144 --idle-release 15m --max-cache-disk 24G --thinking-token-budget 8192
+    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL --model-dir /Users/dolf/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/400b9113d44de8dfb8541a690aebbeaf8f597d3b/UD-Q6_K_XL --draft-model /Users/dolf/.cache/huggingface/hub/models--incoai--Qwen4-35B-A3B-DFlash2/snapshots/c5a9152602aa9af9165e518f1df3aa09688217fe --port 8000 --host 127.0.0.1 --max-memory 56G --ple-memory 8G --max-context 262144 --idle-release 15m --max-cache-disk 24G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8000
 
   "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL":
