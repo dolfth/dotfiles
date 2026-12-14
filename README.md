@@ -174,7 +174,7 @@ Three root files carry the daemon:
 | Path | Role |
 |---|---|
 | `/usr/local/libexec/mise` | The wrapper from `pull/mise-wrapper.sh`. It reads the llama-swap key from `/Users/dolf/.config/llama-swap/api_key`, falls back to the secrets file below when that file is absent, then execs the real binary. Re-install: `sudo install -o root -g wheel -m 755 pull/mise-wrapper.sh /usr/local/libexec/mise` |
-| `/usr/local/etc/mise-pull-secrets.env` | Root 0600. Exports `LLAMA_SWAP_KEY` for the root phases. The wrapper reads it only while the key file is absent: the first daemon runs on a fresh host, before the bootstrap task seeds the key file. launchd starts the daemon with a clean environment, `secret()` reads the process environment only, and the account's parts never see root-only secrets. That is why the two secret-bearing configs render in the root files phase |
+| `/usr/local/etc/mise-pull-secrets.env` | Root 0600. Exports `LLAMA_SWAP_KEY` for the root phases. The wrapper reads it only while the key file is absent: the first daemon runs on a fresh host, before the bootstrap task seeds the key file. launchd starts the daemon with a clean environment, `secret()` reads the process environment only, and the account's parts never see root-only secrets. That is why the three secret-bearing configs render in the root files phase |
 | `/usr/local/libexec/mise-real/mise` | The real release binary. `--self-update` keeps it current (release signature checked, 24 h age gate), so no mise upgrade step exists for the daemon. An update replaces this realpath, so the wrapper survives it |
 
 The fetch uses the read-only GitHub deploy key `gza-pull` at
@@ -188,7 +188,7 @@ and drops the wrapper from the plist.
 |---|---|---|
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars and the FileVault expect check |
-| `mise.gza.toml` | `gza` selected | the desktop: the four desktop brew packages (splash, llama-swap, herdr, nono), the llama-swap LaunchAgent (restart gated on pool idle), the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap and omp configs, the two root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
+| `mise.gza.toml` | `gza` selected | the desktop: the four desktop brew packages (splash, llama-swap, herdr, nono), the llama-swap LaunchAgent (restart gated on pool idle), the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap and omp configs, the three root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
@@ -227,6 +227,7 @@ behind.
 | `omp/agent/config.yml` | `~/.omp/agent/config.yml` | symlink | gza; `/settings` changes flow back into the repo: commit them |
 | `omp/agent/models.yml.tera` | `~/.omp/agent/models.yml` | root render | gza; the pool's catalog, one endpoint behind llama-swap (see Desktop services). The root files phase renders the key (see Fleet sync) |
 | `llama-swap/config.yaml.tera` | `~/.config/llama-swap/config.yaml` | root render | gza; the pool's front door (see Desktop services). The root files phase renders the key (see Fleet sync) |
+| `llama-swap/auth.yaml.tera` | `~/.config/llama-swap/auth.yaml` | root render | gza; the door's key file and the key's grants (see Desktop services). The root files phase renders the key as its SHA-256, so neither the key nor its hash sits in the repo (see Fleet sync) |
 
 Modes: symlink is the mise default; copy writes the file; render expands
 the `.tera` template first; root render expands the same template, but
@@ -272,7 +273,7 @@ pushes its health report over syncthing, so no entry needs ssh (T54).
 | `apple-intelligence` | final | pared, the mise install: every feature off (Siri included), the managed profile kept installed (one System Settings click), downloaded models removed. Apple-silicon macOS 27+ only |
 | `finder-favorites` | final | sidebar Favorites := exactly the visible `$HOME` directories; Finder stores them as an LSSharedFileList archive, so the task writes through that API -- no-interaction flags, 90 s watchdog, a converged list is a no-op |
 | `inventory` | manual (Macs) | the diffable manifest of this Mac's app state, each line annotated with its owner (`repo`, `brew:<token>`, `sync`, `?`); the diff of the two Macs is the transfer backlog. Refuses inside the omp sandbox -- run it in a terminal |
-| `check` | git hooks + final | the repo self-test, five legs (its header); the pre-commit/pre-push hooks refuse unchecked trees via a tree-hash marker, the dot-diff leg asserts this run converged, the heartbeat legs catch dead schedules. A GitHub Actions workflow re-runs the portable legs on every push, mise at the `min_version` floor; the same gate runs `mise lock --check`, offline, so a moved pin without a lockfile refresh fails |
+| `check` | git hooks + final | the repo self-test, six legs (its header); the pre-commit/pre-push hooks refuse unchecked trees via a tree-hash marker, the dot-diff leg asserts this run converged, the heartbeat legs catch dead schedules, the auth-file leg compares the rendered key hash with the seeded key. A GitHub Actions workflow re-runs the portable legs on every push, mise at the `min_version` floor; the same gate runs `mise lock --check`, offline, so a moved pin without a lockfile refresh fails |
 | `audit` | weekly agent (Macs, Wed 09:30) | the supply-chain pulse: `mise outdated` lists a newer release for every `[tools]` entry, `mise audit` matches every installed version against OSV.dev and fails on any advisory. One heartbeat line per run in `~/Library/Logs/audit.log`, whose age `check` reads as the agent's liveness; a failure raises a notification. `mise upgrade` is the response |
 | `ha-monitor` | daily agents (gza) | the read-only Home Assistant check: the HA repo is the work dir (its AGENTS.md and read-only MCP are the context), only the notes and the report draft writable (brief: `agent-jobs/ha-monitor.md`). State and the shared harness (`report`, `profile`, dry-run) live in `~/.local/state/agent-jobs/` and `mise-tasks/_agent-job.sh` |
 | `ha-update` | weekly agents (gza) | installs pending HA updates over the API -- ordered, backup-first, stop at the first failure (brief: `agent-jobs/ha-update.md`). It mutates HA: the network allow-list is the write guard |
@@ -313,9 +314,21 @@ single-tenant. Loading two OOM-crash each other's Metal clients.
 Bootstrap task restarts a dead llama-swap on every run and seeds the
 API key in `~/.config/llama-swap/api_key`, outside this repo. That file
 is the single source of the key: the daemon's wrapper reads it at run
-time. Rotate by writing the file, then apply with one bootstrap run. No
+time. Rotate by writing the file, then apply with one bootstrap run: the same
+run re-renders the door config and the key file. No
 second sync step exists. Upgrading with `up` restarts llama-swap when
 the llama-swap or splash keg moves.
+
+The door checks that key through an `auth` hook chain. The `authFile`
+hook reads `~/.config/llama-swap/auth.yaml`, which the same run renders
+from the same secret. That file holds the key only as its SHA-256, plus
+the grants of the one key: `root`, which is full access. The repo holds
+no key and no hash. `mise run check` compares the rendered digest with
+the seeded key. The `apiKeys` hook behind `authFile` holds the plain key,
+and it answers while the auth file is broken: a broken file makes the door
+refuse every key in it. llama-swap reads the file again when it changes,
+so a key edit needs no restart. At startup a missing or invalid file stops
+the door.
 Logs: `~/Library/Logs/llama-swap.log`. The model server's own output
 lands there too, because the rendered door config sets `logToStdout:
 upstream`.

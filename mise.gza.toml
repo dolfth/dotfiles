@@ -237,7 +237,7 @@ value = false
 # again.
 "ui.hide_icon" = true
 
-# These two files render the llama-swap secret, so the root files phase
+# These three files render the llama-swap secret, so the root files phase
 # renders them. The account's dotfiles phase cannot see root-only secrets:
 # the pull daemon keeps LLAMA_SWAP_KEY in root's environment, and the
 # account's parts get a fresh environment (mise bootstrap pull docs). The
@@ -245,6 +245,17 @@ value = false
 # account's ownership.
 [bootstrap.files."/Users/dolf/.omp/agent/models.yml"]
 source = "./omp/agent/models.yml.tera"
+template = true
+owner = "dolf"
+group = "staff"
+mode = "0600"
+
+# The door's key file, the path its authFile hook names. The key is rendered
+# as its SHA-256, so no key material of any kind sits in this repo. The same
+# phase writes it and config.yaml; the gated restart of the agent is a later
+# phase, so the door never reloads onto a config whose auth file is absent.
+[bootstrap.files."/Users/dolf/.config/llama-swap/auth.yaml"]
+source = "./llama-swap/auth.yaml.tera"
 template = true
 owner = "dolf"
 group = "staff"

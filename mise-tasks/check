@@ -3,7 +3,7 @@
 #MISE skip_if="test $(uname) != Darwin"
 # The repo's own self-test, wired in automatically. The pre-commit and
 # pre-push hooks refuse unchecked trees, and the final hook ends every
-# bootstrap with this task. Five parts:
+# bootstrap with this task. Six parts:
 #   1. Config: `mise env` must parse clean and `mise fmt --check` must find
 #      the files formatted. A misspelled key normally only warns, and this
 #      part turns that into a failure.
@@ -15,6 +15,9 @@
 #      ha-update, and nwa-health are loaded, and their recent runs are
 #      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
 #      its own stop.
+#   6. Auth file: on gza, ~/.config/llama-swap/auth.yaml holds the seeded
+#      key as its SHA-256, holds one key, and has the rendered mode. The
+#      door's config must not set apiKeys beside the auth chain.
 # The omp sandbox blocks the dotfile targets, so part 3 skips itself there.
 # A root run (the bootstrap end hook) cannot see the user's HOME or the
 # user's gui domain. Parts 3 to 5 report unverifiable there, and never
@@ -190,6 +193,52 @@ for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
     fi
   fi
 done
+fi
+
+echo "== 6. llama-swap auth file (gza)"
+# The root files phase renders the door's key file from the same secret as
+# config.yaml. This leg asks whether the rendered digest is the digest of the
+# seeded key, so a stale render or a hand-edited auth file fails here and not
+# at the next client request. A root run (the bootstrap final hook) has a HOME
+# of its own, so it names the account's path.
+h="$(host_id)"
+if [ -z "$h" ]; then
+  echo "   ⏭️ HOST unset, run through mise (the host module sets it): skipped"
+elif [ "$h" != "gza" ]; then
+  echo "   ⏭️ not gza (HOST=${h}): skipped"
+else
+  if [ "$(id -u)" -eq 0 ]; then lsd="/Users/dolf/.config/llama-swap"; else lsd="$HOME/.config/llama-swap"; fi
+  case "$(file_state "$lsd")" in
+    denied)
+      echo "   ⚠️ ${lsd} is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
+    absent)
+      rc=1; echo "   ❌ ${lsd} absent. The files phase never ran: sudo mise bootstrap files apply" >&2 ;;
+    *)
+      lsd_key="${lsd}/api_key"
+      lsd_auth="${lsd}/auth.yaml"
+      lsd_cfg="${lsd}/config.yaml"
+      lsd_want=$(tr -d '[:space:]' <"$lsd_key" 2>/dev/null | shasum -a 256 | cut -d' ' -f1)
+      lsd_got=$(sed -nE 's/^[[:space:]]*key:[[:space:]]*sha256:([0-9a-f]{64})[[:space:]]*$/\1/p' "$lsd_auth" 2>/dev/null | head -1)
+      lsd_n=$(grep -cE '^[[:space:]]*key:' "$lsd_auth" 2>/dev/null)
+      lsd_n=${lsd_n:-0}
+      lsd_mode=$(stat -f '%Lp' "$lsd_auth" 2>/dev/null || echo '?')
+      if [ -z "$lsd_want" ]; then
+        rc=1; echo "   ❌ ${lsd_key} missing, empty, or unreadable. mise-tasks/bootstrap seeds it" >&2
+      elif [ -z "$lsd_got" ]; then
+        rc=1; echo "   ❌ ${lsd_auth} holds no sha256: key, or is unreadable. Apply: sudo mise bootstrap files apply" >&2
+      elif [ "$lsd_got" != "$lsd_want" ]; then
+        rc=1; echo "   ❌ ${lsd_auth} is not the key in ${lsd_key}. The render is stale or the file is hand-edited. Apply: sudo mise bootstrap files apply" >&2
+      elif [ "$lsd_n" -ne 1 ]; then
+        rc=1; echo "   ❌ ${lsd_auth} holds ${lsd_n} key lines, this repo renders one" >&2
+      elif [ "$lsd_mode" != "600" ]; then
+        rc=1; echo "   ❌ ${lsd_auth} mode is ${lsd_mode}, the rendered mode is 600" >&2
+      elif [ -f "$lsd_cfg" ] && grep -qE '^apiKeys:' "$lsd_cfg"; then
+        rc=1; echo "   ❌ ${lsd_cfg} sets top-level apiKeys next to the auth chain. The two cannot both be set: sudo mise bootstrap files apply" >&2
+      else
+        echo "   ✅ auth file holds the seeded key as sha256:${lsd_got:0:12}…, one key, mode ${lsd_mode}"
+      fi
+      ;;
+  esac
 fi
 
 if [ "$rc" -eq 0 ]; then

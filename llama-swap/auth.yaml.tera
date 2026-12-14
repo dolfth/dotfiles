@@ -1,0 +1,33 @@
+# The key file of the pool's front door. llama-swap reads it through the
+# authFile hook in config.yaml and re-reads it when it changes, so adding or
+# revoking a key needs no restart. mise renders this file whole on every
+# bootstrap to ~/.config/llama-swap/auth.yaml (owner dolf, mode 600), so edit
+# this source, not the rendered file.
+#
+# Nothing secret is here, and nothing secret reaches git. Each key is stored
+# as its SHA-256, derived from the bootstrap secret llama_swap_key at render
+# time, so this file holds no key. Clients still send the plain key that
+# ~/.config/llama-swap/api_key holds, and the door hashes what arrives and
+# compares digests. A reader of the rendered file learns which keys exist and
+# what each may do, and can test guesses against any key offline, so every
+# key stays a generated random value (mise-tasks/bootstrap seeds it).
+#
+# The file expands nothing: no ${env.*}, no secret(). A key that contains ":"
+# needs the plain:<key> form. Names take letters, digits, "." "_" "-" only,
+# are unique in their own list, and are what the log shows, never the key.
+# llama-swap refuses to start when this file is missing or invalid, and
+# refuses every key in it while it stays invalid. Grants only add, so a key
+# can never get less than its roles.
+
+roles:
+  - name: pool-root
+    grants:
+      # Everything: inference, the model endpoints, /upstream, and the web UI
+      # with /api/* (which needs operator). The pool key is the one key of
+      # this door, and it had full access before this file existed.
+      - root
+
+keys:
+  - name: pool
+    key: sha256:{{ secret(name="llama_swap_key") | hash(algorithm="sha256") }}
+    roles: [pool-root]
