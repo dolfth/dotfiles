@@ -110,6 +110,34 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-monitor-report.out.log"
 run_at_load = false
 kickstart = false
 
+# The HA repair worker (mise-tasks/ha-repair). The 06:33 run starts after
+# ha-monitor's kill limit (04:38 + 90 min), so the day's filings are on the
+# board before the worker claims. An empty queue skips in the preflight,
+# before the model loads (mise-tasks/ha-repair).
+[bootstrap.macos.launchd.agents.ha-repair]
+program = "{{ vars.mise_bin }}"
+args = ["run", "ha-repair"]
+working_directory = "{{ env.HOME }}/.config/mise"
+start_calendar_interval = [{ hour = 6, minute = 33 }]
+process_type = "Background"
+environment = { "PATH" = "{{ vars.launchd_path }}" }
+stdout_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
+run_at_load = false
+kickstart = false
+
+[bootstrap.macos.launchd.agents.ha-repair-report]
+program = "{{ vars.mise_bin }}"
+args = ["run", "ha-repair", "report"]
+working_directory = "{{ env.HOME }}/.config/mise"
+start_calendar_interval = [{ hour = 12, minute = 33 }]
+process_type = "Background"
+environment = { "PATH" = "{{ vars.launchd_path }}" }
+stdout_path = "{{ env.HOME }}/Library/Logs/ha-repair-report.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair-report.out.log"
+run_at_load = false
+kickstart = false
+
 # The HA updater (mise-tasks/ha-update). It changes HA, so the network
 # allow-list is the guard for the writes.
 [bootstrap.macos.launchd.agents.ha-update]
@@ -169,6 +197,9 @@ kickstart = false
 # exist first. mise reads and creates these user-owned dirs without sudo,
 # so an unattended run over ssh works (T53).
 [bootstrap.directories."~/.local/state/agent-jobs/ha-monitor/work"]
+os = "macos"
+
+[bootstrap.directories."~/.local/state/agent-jobs/ha-repair"]
 os = "macos"
 
 [bootstrap.directories."~/.local/state/agent-jobs/ha-update"]

@@ -12,7 +12,7 @@
 #      have moved apart from the repo.
 #   4. Audit: the audit agent is loaded, and its log is within 8 days.
 #   5. Agent jobs: on gza, the run and report agents of ha-monitor,
-#      ha-update, and nwa-health are loaded, and their recent runs are
+#      ha-repair, ha-update, and nwa-health are loaded, and their recent runs are
 #      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
 #      its own stop.
 #   6. Auth file: on gza, ~/.config/llama-swap/auth.yaml holds the seeded
@@ -140,7 +140,7 @@ echo "== 5. agent job logs (gza)"
 # blocks ~/Library/LaunchAgents, and a plain test reports such a blocked
 # dir as empty.
 # launchctl and ~/Library/Logs answer even inside the sandbox, as part 4
-# shows. ha-monitor and nwa-health run daily (fresh <=2d), ha-update weekly
+# shows. ha-monitor, ha-repair, and nwa-health run daily (fresh <=2d), ha-update weekly
 # (<=8d).
 h="$(host_id)"
 if [ "$(id -u)" -eq 0 ]; then
@@ -150,7 +150,7 @@ elif [ -z "$h" ]; then
 elif [ "$h" != "gza" ]; then
   echo "   ⏭️ not gza (HOST=${h}): skipped"
 else
-for jm in "ha-monitor:2" "ha-update:8" "nwa-health:2"; do
+for jm in "ha-monitor:2" "ha-repair:2" "ha-update:8" "nwa-health:2"; do
   jm_name="${jm%%:*}"; jm_max="${jm##*:}"
   jm_plist="$HOME/Library/LaunchAgents/dev.mise.${jm_name}.plist"
   jm_log="$HOME/Library/Logs/${jm_name}.log"

@@ -3,8 +3,8 @@ to answer questions. Finish with the report described at the end.
 
 ## Ground rules
 
-- The only files you write are `monitor-notes.md` and `report-draft.md` in
-  this folder.
+- The only files you write are `monitor-notes.md`, `report-draft.md`, and
+  `repair-plan.json` in this folder.
 - This folder is a git repo: the config that runs on HA, plus the user's own
   findings. Consult it before concluding anything:
   - `AGENTS.md`, "Gotchas": known, accepted or deliberately-unfixed problems
@@ -75,7 +75,8 @@ Sections:
 
 - **Open problems**: first seen, last confirmed, evidence (counts,
   entity_ids), cause `[observed]`/`[inference]`, fix consistent with
-  AGENTS.md decisions.
+  AGENTS.md decisions, and the exact filed task title once the problem is
+  on the repair board.
 - **Minor / watch**: not reportable yet; re-check next run.
 - **Noise**: finding + why. Never re-litigate.
 - **Environment**: endpoints and API quirks that cost you time -- write them
@@ -90,7 +91,8 @@ Your last message is sent as a phone notification in Markdown. Under 1500
 characters, no preamble, no tables or code blocks. Report only new problems;
 known ones live in the notes and are not repeated.
 
-- Line 1: verdict, e.g. "2 new problems." or "1 new problem (HA DOWN)."
+- Line 1: verdict with the filed count, e.g. "2 new problems (filed)." or
+  "1 new problem (HA DOWN)."
 - At most 5 bullets, worst first: entity/device, since when, likely cause,
   fix.
 - A material change to a known problem may appear once, marked "(worse)".

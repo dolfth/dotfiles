@@ -32,8 +32,11 @@
 # job may use it), usage_extra.
 #
 # Hooks a job defines: job_preflight (write $state/skipped and exit 0 to
-# skip), job_profile (print the generated nono profile), job_setup (the job
-# exports after the common PATH/TMPDIR/Bun cache), job_prompt.
+# skip; writing quiet, result, and summary.md instead exits as "nothing to
+# do" without the cost of a model load), job_profile (print the generated
+# nono profile), job_setup (the job exports after the common
+# PATH/TMPDIR/Bun cache), job_prompt, job_postrun (runs outside the sandbox
+# after a clean agent run; a non-zero rc turns the run into a failure).
 #
 # Dry-run switch: an env var named after the job in upper case with _DRYRUN
 # appended (HA_MONITOR_DRYRUN, ...).
@@ -155,8 +158,13 @@ agent_run() {
   if [ -e "$state/killed" ]; then
     echo "timeout $rc" >"$state/result"
   elif [ "$rc" -eq 0 ]; then
-    echo "success $rc" >"$state/result"
-    rm -f "$draft"
+    if job_postrun; then
+      echo "success $rc" >"$state/result"
+      rm -f "$draft"
+    else
+      rc=1
+      echo "failed postrun" >"$state/result"
+    fi
   else
     echo "failed $rc" >"$state/result"
   fi
@@ -255,6 +263,7 @@ agent_main() {
   : "${profile_out:=$state/job.json}" "${profile_base:=$repo/nono/omp.json}"
   declare -f job_preflight >/dev/null 2>&1 || job_preflight() { :; }
   declare -f job_setup >/dev/null 2>&1 || job_setup() { :; }
+  declare -f job_postrun >/dev/null 2>&1 || job_postrun() { :; }
   case "${1:-run}" in
     run) agent_run ;;
     report) agent_report ;;

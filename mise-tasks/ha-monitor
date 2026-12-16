@@ -41,6 +41,7 @@ state="$HOME/.local/state/agent-jobs/ha-monitor"
 work="$ha_repo"
 notes="$work/monitor-notes.md"
 draft="$work/report-draft.md"
+plan="$work/repair-plan.json"
 token="$work/.ha_token"
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/ha-monitor.log"
@@ -64,14 +65,44 @@ job_profile() {
     --arg venv "$state/venv" \
     --arg repo "$ha_repo" \
     --arg notes "$notes" \
-    --arg draft "$draft" '
+    --arg draft "$draft" \
+    --arg plan "$plan" '
     .meta.name = $name
     | .workdir = { "access": "read" }
     | .network = { "allow_domain": [$ha], "open_port": [9292] }
     | .filesystem.read = ((.filesystem.read // []) + [$repo, $venv])
-    | .filesystem.allow_file = ((.filesystem.allow_file // []) + [$notes, $draft])
+    | .filesystem.allow_file = ((.filesystem.allow_file // []) + [$notes, $draft, $plan])
     | .filesystem.deny += ["$HOME/.tsk"]
   ' "$repo/nono/omp.json"
+}
+
+# Filing: new problems reach the tsk board only through this unsandboxed
+# step. The agent writes repair-plan.json (one of its three writable files)
+# and cannot touch ~/.tsk, so a chatty model cannot invent board writes.
+# tsk add is idempotent per (title, project, thread), so a rerun, a killed
+# run's leftover plan, or a refiled old problem never doubles a task. A bad
+# plan fails the run: the repair loop is part of this job's contract.
+job_postrun() {
+  [ -f "$plan" ] || return 0
+  if ! jq -e '
+      type == "array" and length <= 10
+      and all(.[]; (.title | type == "string")
+                    and (.notes | type == "string" and length > 0)
+                    and (.title | test("^ha: .+")))' \
+      "$plan" >/dev/null 2>"$state/agent.err"
+  then
+    echo "postrun: repair-plan.json is not an array of at most 10 items with an 'ha: ' title and notes" >>"$state/agent.err"
+    return 1
+  fi
+  # The harness, not the agent, owns scope: project and thread are forced.
+  jq --arg p "$ha_repo" 'map({title, notes} + {project: $p, thread: "repair"})' \
+    "$plan" >"$state/plan-submit.json" || return 1
+  if ! tsk add --file "$state/plan-submit.json" >>"$state/agent.err" 2>&1; then
+    echo "postrun: tsk add refused the repair plan" >>"$state/agent.err"
+    return 1
+  fi
+  rm -f "$state/plan-submit.json"
+  mv "$plan" "$state/plan-filed.json"
 }
 
 job_setup() {
@@ -110,6 +141,26 @@ Keep a draft of the report, in the same final format, in \`${draft}\`.
 Update it after each sweep step. If you are killed, the draft is sent instead.
 
 If there is nothing to report, your entire last message is: ${quiet_answer}
+
+## Filing repairs
+
+Every new reportable problem also goes onto the repair board. Overwrite the
+file \`${plan}\` whole: a JSON array of at most 10 items, one per new
+problem, nothing else in it:
+
+\`\`\`json
+[{"title": "ha: <entity or logger> -- <symptom, up to 8 words>",
+  "notes": "<since, evidence, suggested fix>"}]
+\`\`\`
+
+- The title is the dedup key. A problem that is already on the board reuses
+  the exact title recorded in its notes entry. A recurrence of a closed
+  problem adds "(again YYYY-MM-DD)".
+- Record the exact title you filed inside the notes' Open problems entry.
+- No new problems: do not write the file at all.
+- You cannot run \`tsk\`: the sandbox denies the board. After a clean run the
+  harness files the plan outside the sandbox and moves the file away. A run
+  with a broken plan file fails.
 
 ## API gotchas (verified, do not rediscover)
 

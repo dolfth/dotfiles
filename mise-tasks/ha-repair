@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+#MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin"
+# The HA repair worker. An omp run (agent-jobs/ha-repair.md) works the open
+# tsk tasks of the homeassistant project: verify the finding over the
+# read-only HA API, fix the repo, commit, hand the task to review. The
+# report run works without a sandbox and sends over ntfy.
+#
+#   mise run ha-repair            the agent run  (agent: dev.mise.ha-repair)
+#   mise run ha-repair report     the ntfy report (agent: dev.mise.ha-repair-report)
+#   mise run ha-repair profile    print the generated job profile
+#
+# The ha-monitor pattern (mise-tasks/_agent-job.sh). The differences:
+# - Queue: the tsk board. ha-monitor files new problems there
+#   (repair-plan.json -> tsk add, unsandboxed, in its postrun). The queue
+#   read here runs outside the sandbox: an empty queue exits as "nothing to
+#   do" before the model loads, so a quiet day costs no 111 GB model load.
+# - Writes: the work dir is the HA repo with a readwrite workdir, so the
+#   agent can fix and commit. The guards: the review gate on the board (the
+#   agent never sets done), the prompt's fix whitelist, and the network
+#   allow-list (HA plus the model ports). The base profile keeps ssh
+#   denied, so a commit stays local; deploy and push stay the user's path.
+# - The monitor's files are denied (deny wins over the workdir access): the
+#   worker cannot rewrite the monitor's notes or forge a filing.
+# - ~/.tsk stays allowed, unlike the two watcher jobs: the worker moves
+#   tasks on the board. It is the only repair path to the board.
+# - The draft sits in the repo like the other jobs' drafts: a hole punched
+#   with allow_file cannot be created under a denied dir, and the repo is
+#   where the workdir write works.
+
+set -uo pipefail
+
+repo="$HOME/.config/mise"
+# shellcheck source=mise-tasks/_agent-job.sh
+. "$(dirname "$0")/_agent-job.sh"
+
+job_name="ha-repair"
+ha_repo="$HOME/code/homeassistant"
+ha_host="$(cat "$HOME/.config/ha/host" 2>/dev/null || true)"
+ha_url="http://${ha_host}:8123"
+repo_label="HA repo"
+repo_dir="$ha_repo"
+state="$HOME/.local/state/agent-jobs/ha-repair"
+work="$ha_repo"
+draft="$work/repair-report-draft.md"
+token="$work/.ha_token"
+ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
+log="$HOME/Library/Logs/ha-repair.log"
+# The splash-fn model, pinned to the version ha-monitor uses: the repair
+# run follows the monitor clock and reuses a pool that may still be warm.
+model="splash/unsloth/Qwen3-8-Flash-Next-GGUF:UD-Q4_K_XL"
+timeout_min=60
+stale_days=2
+quiet_answer="No tasks."
+quiet_norm="Notasks."
+
+job_preflight() {
+  # The queue gate. The board read costs nothing; the model load does not.
+  # A failing `tsk list` skips with the tsk error: the board is this job's
+  # trigger, so a store problem must name itself. A missing secret skips
+  # with attention, like the watcher jobs.
+  if [ -z "$ha_host" ] || [ ! -r "$token" ]; then
+    echo "no HA address at ~/.config/ha/host or no token at $token. The worker verifies findings over the HA API: fix the secret first" >"$state/skipped"
+    exit 0
+  fi
+  if ! open_json=$(tsk list -p "$ha_repo" --open --json 2>&1); then
+    printf 'tsk list failed: %s\n' "$open_json" >"$state/skipped"
+    exit 0
+  fi
+  if [ "$(jq 'length' <<<"$open_json")" = "0" ]; then
+    printf 'no open repair tasks in %s\n' "$ha_repo" >"$state/quiet"
+    echo "success 0" >"$state/result"
+    echo "no open repair tasks" >"$state/summary.md"
+    exit 0
+  fi
+}
+
+# Supervised `nono run` enforces the domain allow-list. The workdir is the
+# repo, readwrite: fix and commit are the job. The three monitor files are
+# denied inside it: they are the monitor's memory and its board route.
+job_profile() {
+  jq \
+    --arg name "omp-job-ha-repair" \
+    --arg ha "$ha_host" \
+    --arg notes "$work/monitor-notes.md" \
+    --arg mdraft "$work/report-draft.md" \
+    --arg plan "$work/repair-plan.json" '
+    .meta.name = $name
+    | .workdir = { "access": "readwrite" }
+    | .network = { "allow_domain": [$ha], "open_port": [9292] }
+    | .filesystem.deny += [$notes, $mdraft, $plan]
+  ' "$repo/nono/omp.json"
+}
+
+job_setup() {
+  export HA_URL="$ha_url"
+}
+
+job_prompt() {
+  cat "$repo/agent-jobs/ha-repair.md"
+
+  cat <<EOF
+
+## Clock
+
+Started at $(date +%H:%M). You are killed at $(date -v+"${timeout_min}"M +%H:%M),
+and anything unsaved is lost. Check \`date\` before each claim: claim nothing
+you cannot finish, commit, and hand to review before the stop.
+
+Keep a draft of the report, in the same final format, in \`${draft}\`.
+Update it after each task. If you are killed, the draft is sent instead. A
+committed task that never reached review still shows in the draft: the
+board, not the draft, is the record; finish the status next run.
+
+If the queue turns out empty anyway (closed between the gate and your
+start), your entire last message is: ${quiet_answer}
+
+## API gotchas (verified, do not rediscover)
+
+- Read-only only, like the monitor: GET and \`POST /api/template\`, plus
+  \`POST /api/mcp\` read-only tools. No WebSocket here (no venv), no service
+  calls.
+- \`/api/\` answers 200 before integrations are warm after a restart: wait
+  and re-check before you call something a false \`unavailable\`.
+EOF
+}
+
+agent_main "${1:-run}"
