@@ -44,6 +44,9 @@ notes="$work/health-notes.md"
 draft="$work/report-draft.md"
 # The syncthing folder nwa pushes into. gza holds it receive-only.
 health_dir="$HOME/code/nwa-health"
+# The shared ntfy topic. The cc367ff rewrite dropped this line and the
+# report died on the unbound variable at its send step for 11 days.
+ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/nwa-health.log"
 # The tailnet domain is machine state, not repo content. Read it from the
 # resolver Tailscale installs. It is empty until Tailscale is logged in, and
