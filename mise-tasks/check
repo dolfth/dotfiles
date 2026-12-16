@@ -11,8 +11,10 @@
 #   3. Idempotence: `mise dot diff` must be empty. A diff means the files
 #      have moved apart from the repo.
 #   4. Audit: the audit agent is loaded, and its log is within 8 days.
-#   5. Agent jobs: on gza, the run and report agents of ha-monitor,
-#      ha-repair, ha-update, and nwa-health are loaded, and their recent runs are
+#   5. Agent jobs: on gza, the run agents of ha-monitor, ha-repair,
+#      ha-update, and nwa-health are loaded, the report agent of each pair
+#      too (dev.mise.ha-report for the two HA loop jobs), and their recent
+#      runs are
 #      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
 #      its own stop.
 #   6. Auth file: on gza, ~/.config/llama-swap/auth.yaml holds the seeded
@@ -152,10 +154,13 @@ elif [ "$h" != "gza" ]; then
 else
 for jm in "ha-monitor:2" "ha-repair:2" "ha-update:8" "nwa-health:2"; do
   jm_name="${jm%%:*}"; jm_max="${jm##*:}"
+  # The two HA loop jobs share one report agent; the others keep their own.
+  jm_rep="dev.mise.${jm_name}-report"
+  case "$jm_name" in ha-monitor|ha-repair) jm_rep=dev.mise.ha-report ;; esac
   jm_plist="$HOME/Library/LaunchAgents/dev.mise.${jm_name}.plist"
   jm_log="$HOME/Library/Logs/${jm_name}.log"
   if ! launchctl print "gui/$(id -u)/dev.mise.${jm_name}" >/dev/null 2>&1 \
-    || ! launchctl print "gui/$(id -u)/dev.mise.${jm_name}-report" >/dev/null 2>&1; then
+    || ! launchctl print "gui/$(id -u)/${jm_rep}" >/dev/null 2>&1; then
     rc=1; echo "   ❌ ${jm_name} agents not loaded. Apply: mise bootstrap macos launchd-agents apply" >&2
   elif [ ! -f "$jm_log" ]; then
     # The grace window is the freshness limit of the job itself, not a flat

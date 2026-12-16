@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#MISE tags=["gza"]
+#MISE skip_if="test $(uname) != Darwin"
+# The combined HA phone report. The morning runs of ha-monitor and
+# ha-repair speak once per day, in one ntfy message (agent:
+# dev.mise.ha-report, clock 12:03 in mise.gza.toml). nwa-health and
+# ha-update keep their own report agents.
+#
+#   mise run ha-report
+#
+# Each job keeps its own report logic: this task calls `mise run <job>
+# report` with the job's own <JOB>_DRYRUN switch, so state, failure
+# counts, quiet rules, and the notes audit stay owned by _agent-job.sh
+# and nothing is sent there. The merged message carries the sections in
+# job order under the highest priority seen. A silent job adds no
+# section; two silent jobs send nothing. A job whose report fails (never
+# ran, unreadable state) becomes a loud section, not a missing one.
+# HA_REPORT_DRYRUN=1 prints the combined message instead of sending:
+# run it once after the clocks change, outside the omp sandbox.
+
+set -uo pipefail
+
+ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
+jobs=(ha-monitor ha-repair)
+
+bodies=() titles=() prios=()
+for job in "${jobs[@]}"; do
+  dry="$(printf '%s' "$job" | tr '[:lower:]-' '[:upper:]_')_DRYRUN"
+  if ! out="$(env "$dry=1" mise -q run "$job" report 2>&1)"; then
+    bodies+=("**${job}**"$'\n'"Run: no state. The job never ran or its state is unreadable. $(head -n1 <<<"$out")")
+    titles+=("${job}: needs attention"); prios+=(4)
+    continue
+  fi
+  grep -q '^Nothing to report. No notification.$' <<<"$out" && continue
+  title="$(sed -nE 's/^dry-run \(title: (.*), priority: ([0-9]+)\):$/\1/p' <<<"$out")"
+  prio="$(sed -nE 's/^dry-run \(title: .*, priority: ([0-9]+)\):$/\1/p' <<<"$out")"
+  body="$(sed '1d' <<<"$out" | head -c 1800)"
+  if [ -z "$title" ]; then
+    bodies+=("**${job}**"$'\n'"Run: the report printed no dry-run block. $(head -n1 <<<"$out")")
+    titles+=("${job}: needs attention"); prios+=(4)
+    continue
+  fi
+  bodies+=("**${job}**"$'\n'"${body}"); titles+=("$title"); prios+=("$prio")
+done
+
+if [ "${#bodies[@]}" -eq 0 ]; then
+  echo "Nothing to report. No notification."
+  exit 0
+fi
+
+best_i=0
+for i in "${!prios[@]}"; do
+  [ "${prios[i]}" -gt "${prios[best_i]}" ] && best_i=$i
+done
+priority="${prios[best_i]}"
+if [ "${#bodies[@]}" -eq 1 ]; then
+  title="${titles[best_i]}"
+else
+  title="HA report (monitor + repair)"
+fi
+msg=""
+for b in "${bodies[@]}"; do msg+="$b"$'\n\n'; done
+msg="${msg%$'\n\n'}"
+
+if [ "${HA_REPORT_DRYRUN:-}" = 1 ]; then
+  printf 'dry-run (title: %s, priority: %s):\n%s\n' "$title" "$priority" "$msg"
+  exit 0
+fi
+if [ ! -r "$ntfy_file" ]; then
+  echo "no ntfy topic at $ntfy_file. Copy it from nwa, sops secret ntfy_topic" >&2
+  exit 1
+fi
+printf '%s' "$msg" | head -c 3900 | curl -fsS \
+  -H "Title: $title" -H "Priority: $priority" -H "Markdown: yes" \
+  --data-binary @- \
+  "https://ntfy.sh/$(<"$ntfy_file")"

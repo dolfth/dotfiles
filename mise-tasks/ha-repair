@@ -7,7 +7,10 @@
 # report run works without a sandbox and sends over ntfy.
 #
 #   mise run ha-repair            the agent run  (agent: dev.mise.ha-repair)
-#   mise run ha-repair report     the ntfy report (agent: dev.mise.ha-repair-report)
+#   mise run ha-repair report     the ntfy report, manual only -- the daily
+#                                 clock is dev.mise.ha-report, which sends
+#                                 monitor and worker as one message
+#                                 (mise-tasks/ha-report)
 #   mise run ha-repair profile    print the generated job profile
 #
 # The ha-monitor pattern (mise-tasks/_agent-job.sh). The differences:

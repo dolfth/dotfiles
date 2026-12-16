@@ -21,8 +21,8 @@ else
 fi
 for agent in dev.mise.llama-swap dev.mise.audit \
              com.github.dolfth.sd-backup \
-             dev.mise.ha-monitor dev.mise.ha-monitor-report \
-             dev.mise.ha-repair dev.mise.ha-repair-report \
+             dev.mise.ha-monitor dev.mise.ha-report \
+             dev.mise.ha-repair \
              dev.mise.ha-update dev.mise.ha-update-report \
              dev.mise.nwa-health dev.mise.nwa-health-report; do
   plist="${HOME}/Library/LaunchAgents/${agent}.plist"

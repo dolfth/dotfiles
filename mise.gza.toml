@@ -86,6 +86,8 @@ restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME
 # The HA health check (mise-tasks/ha-monitor). bootstrap loads the job and
 # never starts it: a start outside the schedule writes a false log line.
 # The task header covers the work dir, the sandbox, and the secrets.
+# The report is not a clock of its own: dev.mise.ha-report sends the
+# monitor and the repair worker as one daily message (mise-tasks/ha-report).
 [bootstrap.macos.launchd.agents.ha-monitor]
 program = "{{ vars.mise_bin }}"
 args = ["run", "ha-monitor"]
@@ -98,22 +100,23 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-monitor.out.log"
 run_at_load = false
 kickstart = false
 
-[bootstrap.macos.launchd.agents.ha-monitor-report]
+[bootstrap.macos.launchd.agents.ha-report]
 program = "{{ vars.mise_bin }}"
-args = ["run", "ha-monitor", "report"]
+args = ["run", "ha-report"]
 working_directory = "{{ env.HOME }}/.config/mise"
 start_calendar_interval = [{ hour = 12, minute = 3 }]
 process_type = "Background"
 environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-monitor-report.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-monitor-report.out.log"
+stdout_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
+stderr_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
 run_at_load = false
 kickstart = false
 
 # The HA repair worker (mise-tasks/ha-repair). The 06:33 run starts after
 # ha-monitor's kill limit (04:38 + 90 min), so the day's filings are on the
 # board before the worker claims. An empty queue skips in the preflight,
-# before the model loads (mise-tasks/ha-repair).
+# before the model loads (mise-tasks/ha-repair). The report runs on the
+# shared ha-report clock.
 [bootstrap.macos.launchd.agents.ha-repair]
 program = "{{ vars.mise_bin }}"
 args = ["run", "ha-repair"]
@@ -123,18 +126,6 @@ process_type = "Background"
 environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
-run_at_load = false
-kickstart = false
-
-[bootstrap.macos.launchd.agents.ha-repair-report]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-repair", "report"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ hour = 12, minute = 33 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-repair-report.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair-report.out.log"
 run_at_load = false
 kickstart = false
 
