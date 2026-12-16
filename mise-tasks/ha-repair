@@ -87,11 +87,23 @@ job_profile() {
     --arg ha "$ha_host" \
     --arg notes "$work/monitor-notes.md" \
     --arg mdraft "$work/report-draft.md" \
-    --arg plan "$work/repair-plan.json" '
+    --arg plan "$work/repair-plan.json" \
+    --arg state "$state" \
+    --arg home "$HOME" '
     .meta.name = $name
     | .workdir = { "access": "readwrite" }
     | .network = { "allow_domain": [$ha], "open_port": [9292] }
     | .filesystem.deny += [$notes, $mdraft, $plan]
+    # The launch-time save-profile reviewer offers to grant the paths the
+    # run notices as denied: the three monitor files, the parent dirs of
+    # the workdir, and the inherited stdout/stderr fds into $state. None
+    # is needed: the denial is the point and the fds work as-is. Suppress
+    # keeps the denials and silences the prompt. The launchd clock has no
+    # tty and skips the prompt anyway; this covers manual runs.
+    | .filesystem.suppress_save_prompt = ((.filesystem.suppress_save_prompt // [])
+        + [$notes, $mdraft, $plan,
+           $state + "/agent.err", $state + "/summary.md",
+           $home + "/code", $home + "/code/nwa-health"])
   ' "$repo/nono/omp.json"
 }
 
