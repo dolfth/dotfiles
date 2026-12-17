@@ -3,7 +3,7 @@
 #MISE skip_if="test $(uname) != Darwin"
 # The repo's own self-test, wired in automatically. The pre-commit and
 # pre-push hooks refuse unchecked trees, and the final hook ends every
-# bootstrap with this task. Six parts:
+# bootstrap with this task. Seven parts:
 #   1. Config: `mise env` must parse clean and `mise fmt --check` must find
 #      the files formatted. A misspelled key normally only warns, and this
 #      part turns that into a failure.
@@ -20,6 +20,10 @@
 #   6. Auth file: on gza, ~/.config/llama-swap/auth.yaml holds the seeded
 #      key as its SHA-256, holds one key, and has the rendered mode. The
 #      door's config must not set apiKeys beside the auth chain.
+#   7. Launchd agent set: every loaded dev.mise.* agent in the user's gui
+#      domain has a [bootstrap.macos.launchd.agents] section in the config.
+#      `apply` never removes an agent that left the config, so a retired
+#      job keeps its plist and keeps firing.
 # The omp sandbox blocks the dotfile targets, so part 3 skips itself there.
 # A root run (the bootstrap end hook) cannot see the user's HOME or the
 # user's gui domain. Parts 3 to 5 report unverifiable there, and never
@@ -256,6 +260,38 @@ else
       fi
       ;;
   esac
+fi
+
+echo "== 7. launchd agent set"
+# `mise bootstrap macos launchd-agents apply` installs and loads what the
+# config declares. It never unloads an agent that left the config: the old
+# plist stays and its clock keeps firing. Two retired HA report clocks sent
+# a pair of extra ntfy messages a day this way. Compare the loaded gui
+# agents with the configured names. Only the services table is a loaded
+# agent; the disabled-services table also lists retired labels as inert
+# bookkeeping and must not fire this leg.
+h="$(host_id)"
+if [ "$(id -u)" -eq 0 ]; then
+  echo "   ⚠️ running as root: the agents live in the user's gui domain. Unverifiable here. Run as the user"
+elif [ -z "$h" ]; then
+  echo "   ⏭️ HOST unset, run through mise (the host module sets it): skipped"
+elif ! gui_state=$(launchctl print "gui/$(id -u)" 2>/dev/null); then
+  echo "   ⚠️ launchctl print gui/$(id -u) failed. Unverifiable here"
+else
+  want=$(sed -nE 's/^\[bootstrap\.macos\.launchd\.agents\.([^]]+)\][[:space:]]*$/dev.mise.\1/p' \
+    mise.toml "mise.$h.toml" 2>/dev/null | sort -u)
+  loaded=$(sed -n '/^\tservices = {/,/^\tunmanaged/p' <<<"$gui_state" \
+    | grep -oE 'dev\.mise\.[a-z0-9.-]+' | sort -u)
+  stale=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$loaded"))
+  if [ -n "$stale" ]; then
+    rc=1
+    while read -r stale_label; do
+      [ -n "$stale_label" ] || continue
+      echo "   ❌ ${stale_label} is loaded but the config does not declare it. Stale clock: launchctl bootout gui/$(id -u)/${stale_label} && rm ~/Library/LaunchAgents/${stale_label}.plist" >&2
+    done <<<"$stale"
+  else
+    echo "   ✅ loaded agents match the config: $(grep -c . <<<"$loaded") loaded, none stale"
+  fi
 fi
 
 if [ "$rc" -eq 0 ]; then
