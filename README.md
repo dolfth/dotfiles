@@ -1,9 +1,9 @@
 # dotfiles
 
-Two repo configures two Macs with [mise](https://mise.jdx.dev):
+This repo configures two Macs with [mise](https://mise.jdx.dev):
 
 - `mca`, a laptop
-- `gza`, a desktop for development and local ai.
+- `gza`, a desktop for development and local AI.
 
 This repo is checked out as `~/.config/mise`, which is where mise reads
 its global config.
@@ -18,13 +18,13 @@ its global config.
 packages in `mise.toml`) cannot download until the machine is signed in.
 An App Store app must also already be in the purchase history.
 
-```bash
+```fish
 # 1. Secure Enclave identity for this machine, then its ssh handle in
 #    ~/.ssh. The provider makes ssh and ssh-keygen talk to the chip.
 #    -t bio asks Touch ID per signature: fine on a laptop, wrong for
 #    unattended jobs. The PIN prompt: press Enter (empty).
 sc_auth create-ctk-identity -l gza -k p-256-ne -t none
-export SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib
+set -gx SSH_SK_PROVIDER /usr/lib/ssh-keychain.dylib
 cd ~/.ssh && ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ''
 mv id_ecdsa_sk_rk_gza id_ecdsa_sk && mv id_ecdsa_sk_rk_gza.pub id_ecdsa_sk.pub
 ssh-keygen -q -c -C gza -f id_ecdsa_sk
@@ -95,10 +95,9 @@ drop its key from the table, from `vars.ssh_keys`, and from the account
 or deploy keys. Keys added by hand do not survive the next bootstrap.
 
 The NixOS server nwa is not bootstrapped from this repo. Its flake owns
-authorized_keys. It runs Tailscale SSH, whose first connection from a
-new key prints an approval URL. This key can be approved persistently in
-the Tailscale admin console, or every unattended probe (the `nwa-health`
-agent) waits on approval.
+authorized_keys. Tailscale SSH can require approval for a new key. The
+`nwa-health` agent runs no SSH; it reads the synced report and checks
+Tailscale reachability and TCP port 22.
 
 After a power cut gza will restart automatically. For unlocking FileVault
 remotely gza keeps password auth (`man apple_ssh_and_filevault`) as keys
@@ -188,7 +187,7 @@ and drops the wrapper from the plist.
 |---|---|---|
 | `mise.toml` | always | the config both Macs share: fallback identity vars (host/accent/icon), `omp_base`, tailnet and `ssh_keys`, the pared `[tools]` pin, the shared package list (`[bootstrap.packages]`), macOS defaults, the machine-wide update policy, the LinearMouse login item, the sudo pam file, the Application Firewall, `$EDITOR`/`$VISUAL` (helix), shared dotfiles, the syncthing, tailscale and audit LaunchAgents, the bootstrap hooks, the fleet inventory for sync |
 | `mise.mca.toml` | `mca` selected | the laptop: host identity vars and the FileVault expect check |
-| `mise.gza.toml` | `gza` selected | the desktop: the four desktop brew packages (splash, llama-swap, herdr, nono), the llama-swap LaunchAgent (restart gated on pool idle), the wired-limit LaunchDaemon and the desktop power profile, plus the six agent-job clocks, the herdr, llama-swap and omp configs, the three root-rendered service configs and the `llama_swap_key` secret declaration, `WIRED_LIMIT_MB`, the LuxMini macos-app pin and pref, the omp `[tools]` pin, the FileVault expect check and the three agent-job state dirs under `~/.local/state/agent-jobs` |
+| `mise.gza.toml` | `gza` selected | the desktop: host identity, five brew packages (splash, llama-swap, oMLX, herdr, nono), model and agent services, power and wired-memory settings, LuxMini, omp, FileVault, and agent state directories |
 | `mise.lock` | `mise install`, CI | committed lockfile: the download URL and sha256 of every base tool, per platform |
 | `mise.gza.lock` | `mise install` with `gza`, CI | committed lockfile: the same for the tools the gza module declares |
 | `miserc.local.toml` | never committed | this machine's selection: `env = ["<host>"]` |
@@ -214,15 +213,15 @@ behind.
 | `zshenv` | `~/.zshenv` | copy | the brew PATH, `$EDITOR` and the `SSH_SK_PROVIDER` export for `$SHELL -c` child shells where mosh's ssh finds `mosh-server` |
 | `zshrc` | `~/.zshrc` | copy | starts fish |
 | `ssh_config` | `~/.ssh/config` | copy 0600 | a symlink would expose the repo file's permissions to ssh |
-| `fish/config.fish` | `~/.config/fish/config.fish` | symlink | the mise activation block and the interactive shell's `SSH_SK_PROVIDER` |
+| `fish/config.fish` | `~/.config/fish/config.fish` | copy | the mise activation block and the interactive shell's `SSH_SK_PROVIDER` |
 | `fish/functions/*.fish` | `~/.config/fish/functions/` | symlink | `up` for upgrades, `mkd` for new directory, `tstat` for tailnet peers, `port` for holder of a port |
 | `starship.toml.tera` | `~/.config/starship.toml` | render | per-host accent and icon from the vars |
 | `git/config` | `~/.config/git/config` | symlink | signs commits and tags with the Secure Enclave handle `~/.ssh/id_ecdsa_sk` |
 | `git/allowed_signers.tera` | `~/.config/git/allowed_signers` | render | every host's public key (the `ssh_keys` var) |
 | `ghostty/config` | `~/.config/ghostty/config` | symlink | Nerd Font, so starship's glyphs render |
-| `aerospace/aerospace.toml` | `~/.config/aerospace/aerospace.toml` | merge | AeroSpace rewrites the file itself when the layout changes in-app |
+| `aerospace/aerospace.toml` | `~/.config/aerospace/aerospace.toml/pinned` | merge | AeroSpace rewrites the file itself when the layout changes in-app |
 | `herdr/config.toml` | `~/.config/herdr/config.toml` | copy | gza; herdr rewrites the file itself (reset-keys, first-run wizard) |
-| `linearmouse.json` | `~/.config/linearmouse/linearmouse.json` | merge | fills only the missing keys; LinearMouse owns the file afterwards |
+| `linearmouse.json` | `~/.config/linearmouse/linearmouse.json/initial` | merge | fills only the missing keys; LinearMouse owns the file afterwards |
 | `handy/settings_store.json` | `~/Library/Application Support/com.pais.handy/settings_store.json` | symlink | Handy saves the store with a plain write, so in-app edits land in the repo: commit them. Where Handy already ran, `mise dot add` adopts the live file first |
 | `omp/agent/config.yml` | `~/.omp/agent/config.yml` | symlink | gza; `/settings` changes flow back into the repo: commit them |
 | `omp/agent/models.yml.tera` | `~/.omp/agent/models.yml` | root render | gza; the pool's catalog, one endpoint behind llama-swap (see Desktop services). The root files phase renders the key (see Fleet sync) |
@@ -266,6 +265,7 @@ pushes its health report over syncthing, so no entry needs ssh (T54).
 |---|---|---|
 | `defaults-snapshot` | pre-packages | hashes the defaults domains the UI reads, before bootstrap writes them |
 | `bootstrap` | the `bootstrap` slot | self-heals the `dev.mise.*` agents: loads what is not loaded, kickstarts dead ones, reports the port holders; seeds the llama-swap API key. The agent state trees moved to `[bootstrap.directories]` in `mise.gza.toml`. No-op off macOS; on mca it heals audit |
+| `sd-backup` | launchd (both Macs) | the scheduled SD backup; its source list stays local |
 | `herdr-plugins` | final | installs tab-rename, registers the tsk board plugin, installs the tsk agent skill; no-op where herdr is absent |
 | `vscode-extensions` | final | the vscodium extensions; no-op where codium is absent |
 | `dev-agents` | final (gza) | installs the omp sandbox and machine-checks its invariants (the 1--11 list in the script's header): the mise-installed omp binary copied to `/usr/local/bin/omp-unsandboxed` when its version moves, root:wheel profiles and wrappers under `/usr/local`, the shadowing brew omp removed, `sign.pub`/`known_hosts` and the `local` state tree seeded, the retired `nwa` tree removed. `dev-agents check` is the sudo-free half; the install needs a TTY |
@@ -273,13 +273,16 @@ pushes its health report over syncthing, so no entry needs ssh (T54).
 | `apple-intelligence` | final | pared, the mise install: every feature off (Siri included), the managed profile kept installed (one System Settings click), downloaded models removed. Apple-silicon macOS 27+ only |
 | `finder-favorites` | final | sidebar Favorites := exactly the visible `$HOME` directories; Finder stores them as an LSSharedFileList archive, so the task writes through that API -- no-interaction flags, 90 s watchdog, a converged list is a no-op |
 | `inventory` | manual (Macs) | the diffable manifest of this Mac's app state, each line annotated with its owner (`repo`, `brew:<token>`, `sync`, `?`); the diff of the two Macs is the transfer backlog. Refuses inside the omp sandbox -- run it in a terminal |
-| `check` | git hooks + final | the repo self-test, six legs (its header); the pre-commit/pre-push hooks refuse unchecked trees via a tree-hash marker, the dot-diff leg asserts this run converged, the heartbeat legs catch dead schedules, the auth-file leg compares the rendered key hash with the seeded key. A GitHub Actions workflow re-runs the portable legs on every push, mise at the `min_version` floor; the same gate runs `mise lock --check`, offline, so a moved pin without a lockfile refresh fails |
+| `check` | git hooks + final | the repo self-test, seven parts (its header); the pre-commit/pre-push hooks refuse unchecked trees via a tree-hash marker, the dot-diff leg asserts this run converged, the heartbeat legs catch dead schedules, the auth-file leg compares the rendered key hash with the seeded key. A GitHub Actions workflow re-runs the portable legs on every push, mise at the `min_version` floor; the same gate runs `mise lock --check`, offline, so a moved pin without a lockfile refresh fails |
 | `audit` | weekly agent (Macs, Wed 09:30) | the supply-chain pulse: `mise outdated` lists a newer release for every `[tools]` entry, `mise audit` matches every installed version against OSV.dev and fails on any advisory. One heartbeat line per run in `~/Library/Logs/audit.log`, whose age `check` reads as the agent's liveness; a failure raises a notification. `mise upgrade` is the response |
 | `ha-monitor` | daily agents (gza) | the read-only Home Assistant check: the HA repo is the work dir (its AGENTS.md and read-only MCP are the context), only the notes and the report draft writable (brief: `agent-jobs/ha-monitor.md`). State and the shared harness (`report`, `profile`, dry-run) live in `~/.local/state/agent-jobs/` and `mise-tasks/_agent-job.sh` |
+| `ha-repair` | daily agents (gza) | the HA repair agent; shares the HA report clock |
+| `ha-report` | daily agents (gza) | combines the HA reports into the ntfy digest |
 | `ha-update` | weekly agents (gza) | installs pending HA updates over the API -- ordered, backup-first, stop at the first failure (brief: `agent-jobs/ha-update.md`). It mutates HA: the network allow-list is the write guard |
 | `nwa-health` | daily agents (gza) | the external check of nwa without ssh (brief: `agent-jobs/nwa-health.md`): a root timer on nwa writes a report daily into the send-only syncthing share `~/code/nwa-health`, and this task reads the synced copy; the model writes notes and report from it -- supervised, ssh denied, empty allow-list |
 
-Tasks run on every `mise bootstrap`. The macOS-only tasks carry the
+Bootstrap runs the configured hooks and final tasks. Other tasks are
+manual or scheduled. The macOS-only tasks carry the
 `macos` tag and the gza agent jobs carry `gza`, so a group can be
 selected explicitly -- `mise run --tag macos`, `mise tasks ls --tag
 gza`. `--output summary` collapses a multi-task run to one line per
@@ -301,11 +304,18 @@ the heartbeat.
 ## Desktop services (gza)
 
 `llama-swap` (port 9292) is the inference proxy. Its LaunchAgent keeps
-one of the two splash servers resident. The Qwen4 35B is on
-127.0.0.1:8000, the Flash-Next on 127.0.0.1:8100. Qwen4 takes text
-input only; the Flash-Next also takes images. A request naming the
-other model ID stops the running engine, loads the requested one, then
-answers. The engines bind loopback; only llama-swap faces the tailnet.
+one model resident. The model entries are:
+
+| Model | Engine | Loopback port |
+|---|---|---:|
+| Qwen4 35B A3B | splash | 8000 |
+| Qwen3.8 Flash-Next | splash | 8100 |
+| NemoChonk / Mistral 5 Nano Preview | splash | 8200 |
+| Mistral 5 Nano MLX (oMLX) | oMLX | 8300 |
+
+A request for a different model stops the running engine, loads the
+requested one, then answers. All model servers bind to loopback; only
+llama-swap faces the tailnet.
 
 The GPU wired-memory limit (the 96 GiB fuse, declared as the
 `wired-limit` LaunchDaemon in `mise.gza.toml`) makes the pool
@@ -333,9 +343,10 @@ Logs: `~/Library/Logs/llama-swap.log`. The model server's own output
 lands there too, because the rendered door config sets `logToStdout:
 upstream`.
 
-The same box hosts the scheduled omp agent jobs: `ha-monitor` (04:38,
-reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
-`nwa-health` (06:13, reported 12:03, probing nwa over Tailscale SSH).
+The same box hosts the scheduled omp agent jobs: `ha-monitor` (04:38),
+`ha-repair`, `ha-update` (Fri 02:33, report 06:03), and `nwa-health`
+(06:13, report 12:03). HA reports share the 12:03 clock. nwa-health
+checks Tailscale and TCP port 22 without SSH.
 
 ## Known problems
 
@@ -352,9 +363,8 @@ reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
   so `$SHELL` stays POSIX for software that runs `$SHELL -c '...'`.
 - `No FIDO SecurityKeyProvider specified` (or a signature that will not
   verify as ECDSA-SK): the context lacks `SSH_SK_PROVIDER`. zsh and fish set
-  it; bare launchd jobs and GUI processes get neither. Only nwa-health sshes
-  from launchd and carries the var in its plist; add it to any future job
-  that signs or sshes.
+  it; bare launchd jobs and GUI processes get neither. Add it to any future
+  job that signs or uses SSH. The current `nwa-health` job uses no SSH.
 - Re-downloading the handle: `ssh-keygen -w /usr/lib/ssh-keychain.dylib -K
   -N ''` -- the `-K` is the download. Without it ssh-keygen enrolls a new
   identity (fails: feature not supported), and without `-K` *and* `-t` it
@@ -383,10 +393,6 @@ reported 12:03 via ntfy), `ha-update` (Fri 02:33, reported 06:03), and
   identity: `sudo env -i HOME=/var/root PATH=/usr/bin:/bin git
   ls-remote <url> HEAD`. A plain `sudo git ls-remote` may still reach
   your agent and prove nothing.
-- mise 2026.12.0 runs every `[bootstrap.directories]` entry through
-  the sudo helper. `status` and `--dry-run` need it too, so an entry
-  breaks an unattended run. The agent-job state dirs therefore stay
-  mkdirs in the `bootstrap` task.
 - Do not run `mise bootstrap --upgrade` on gza. The LuxMini macos-app
   entry installs its declared version over the app's own Sparkle
   update, and that pin can be older. Raise the pin instead.
