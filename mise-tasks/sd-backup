@@ -2,9 +2,9 @@
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
 # Mini backup of important documents to an SD card.
-# Agent: com.github.dolfth.sd-backup. Its plist is a [bootstrap.files]
-# entry in mise.toml. The mise launchd schema has no start_on_mount key.
-# The upstream request is jdx/mise#16666.
+# Agent: dev.mise.sd-backup. Its declaration is a
+# [bootstrap.macos.launchd.agents] entry in mise.toml with
+# start_on_mount = true (mise 2026.12.8, jdx/mise#16666).
 #
 # launchd starts this job on every filesystem mount and at login. That
 # trigger is coarse. The guard below is the filter. With the card away,
