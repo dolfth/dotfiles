@@ -42,3 +42,29 @@ providers:
       maxTokens: 32768
       name: Qwen3.8 Flash-Next (Splash)
       reasoning: true
+    - contextWindow: 262144
+      cost:
+        cacheRead: 0
+        cacheWrite: 0
+        input: 0
+        output: 0
+      id: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL
+      input:
+      - text
+      - image
+      maxTokens: 32768
+      name: Mistral 5 Nano (Splash)
+      reasoning: true
+    - contextWindow: 262144
+      cost:
+        cacheRead: 0
+        cacheWrite: 0
+        input: 0
+        output: 0
+      id: Mistral-5-Nano-oQ4e
+      input:
+      - text
+      - image
+      maxTokens: 32768
+      name: Mistral 5 Nano MLX (oMLX)
+      reasoning: true

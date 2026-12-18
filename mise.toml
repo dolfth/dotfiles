@@ -36,6 +36,7 @@ mise_bin = "{{ env.HOME }}/.local/bin/mise"
 [tools]
 # The asset pattern names the CLI tarball, so the .app zip never wins.
 "github:4evy/pared" = { version = "2.2.0", asset_pattern = "pared-macos-arm64.tar.gz", os = "macos" }
+uv = "latest"
 
 # A latest entry installs only missing tools; it does not upgrade existing ones.
 # Off-name tap repositories need [bootstrap.brew.taps] URLs.
@@ -66,7 +67,6 @@ adopt = true
 
 # Lulu waits for approval in Privacy & Security. The Tailscale app package may request sudo during apply.
 "brew-cask:nikitabobko/tap/aerospace" = "latest"
-"brew-cask:balenaetcher" = "latest"
 "brew-cask:brave-browser" = "latest"
 "brew-cask:citrix-workspace" = "latest"
 "brew-cask:font-jetbrains-mono-nerd-font" = "latest" # starship's prompt glyphs

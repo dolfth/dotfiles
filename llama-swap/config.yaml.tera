@@ -57,6 +57,40 @@ models:
     cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL --port 8100 --host 127.0.0.1 --max-memory 86G --idle-release 15m --max-cache-disk 64G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8100
 
+  "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL":
+    # Mistral 5 Nano Preview: 95.2B MoE, 6.7B active, 512 MXFP4 experts.
+    # UD-Q4_K_XL keeps experts byte-identical and stores the rest as Q8_0:
+    # 98.5% same next token and 85 vs 63 tok/s on M5 Ultra. UD-Q8_K_XL is
+    # native BF16 rest, one third slower, with no worthwhile quality gain for 4.6 GB.
+    # 60.3 GB on disk includes MTP and Pixtral mmproj; splash pairs them automatically.
+    # Files are pre-pulled to HF cache, so prepare only checks refs. Auto memory loads
+    # every expert; at 128 GB no SSD expert memory is needed. Keep the Flash-Next
+    # release and thinking-token settings; cache within free space. Requires splash
+    # with nemochonk support (PR #1312, open on 2026-12-18); until then splash refuses
+    # this model and the door leaves other entries alone.
+    name: "Mistral 5 Nano (Splash)"
+    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL --port 8200 --host 127.0.0.1 --max-context 262144 --idle-release 15m --max-cache-disk 32G --thinking-token-budget 8192
+    proxy: http://127.0.0.1:8200
+
+  "Mistral-5-Nano-oQ4e":
+    # Mistral 5 Nano through oMLX's MLX oQ4e build: native MXFP4 experts and
+    # 8-bit remaining layers chosen by measured sensitivity. On M5 Ultra:
+    # 97 tok/s decode, 121-166 with MTP at 2 drafts, and 5,100-5,800 prefill.
+    # Prefill is 3.5x the GGUF path because oMLX fuses recurrent layers.
+    # The oMLX model ID is the folder name, matching the symlink in the model
+    # dir rather than an HF repo ID. Adaptive MTP, 262144 context, and Mistral
+    # sampling (t 1.0, top_p 1.0, min_p 0.005) live in ~/.omlx/model_settings.json.
+    # The dir contains symlinks into HF cache; no copies, and ~/.cache stays
+    # Time Machine excluded. The brew formula lacks native custom kernels; this
+    # variant needs full Xcode, as does the splash source build. Disable
+    # --memory-guard: it sizes RAM beside a 120 GB static cap and refuses Nano while
+    # splash is resident (measured 14 GB ceiling against a 57 GB model). llama-swap
+    # provides exclusivity and stops splash before oMLX starts; the kernel's 95.8 GB
+    # Metal wired cap is separate.
+    name: "Mistral 5 Nano (oMLX)"
+    cmd: {{ system_brew_prefix }}/opt/omlx/bin/omlx serve --model-dir /Users/dolf/.cache/omlx-models --port 8300 --host 127.0.0.1 --headless --no-hf-cache --memory-guard off
+    proxy: http://127.0.0.1:8300
+
 hooks:
   on_startup:
     # Preload the default background-job model so scheduled jobs avoid a load.
