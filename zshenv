@@ -1,25 +1,20 @@
 # Managed by mise. macOS only.
 #
-# ~/.zshenv is the only zsh startup file a `$SHELL -c '<posix>'` child
-# reads. /etc/zshenv is not read, path_helper runs at login only, and zshrc
-# in interactive shells only. The mosh server handshake is such a child:
-# without this file its ssh cannot find mosh-server. Keep the file to PATH,
-# the editor and the key provider.
+# `$SHELL -c` reads only ~/.zshenv. /etc/zshenv is skipped, path_helper runs
+# at login, and zshrc runs only for interactive shells. The mosh handshake
+# depends on this file finding mosh-server. Keep PATH, EDITOR, and
+# SSH_SK_PROVIDER here.
 
-# The Secure Enclave as ssh's security-key provider. Without it ssh and
-# ssh-keygen answer "No FIDO SecurityKeyProvider specified" the moment a key
-# is an sk key (~/.ssh/id_ecdsa_sk). fish sets the same variable in
-# config.fish. The launchd jobs that use ssh, nwa-health among them, carry
-# it in their plist.
+# Set the Secure Enclave provider for ssh and ssh-keygen. Without it, sk keys
+# (~/.ssh/id_ecdsa_sk) fail with "No FIDO SecurityKeyProvider specified".
+# fish exports the same variable; ssh launchd jobs set it in their plists.
 export SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib
 
-# helix as $EDITOR/$VISUAL. Set here, not in zshrc, because `zsh -c` skips
-# zshrc.
+# Set EDITOR and VISUAL here because `zsh -c` skips zshrc.
 export EDITOR=hx
 export VISUAL=hx
 
-# The brew prefix on PATH as a static path, not with `brew shellenv`. On a
-# fresh machine Homebrew does not exist yet.
+# Add the brew prefix directly; brew shellenv is unavailable on a fresh machine.
 for p in /opt/homebrew /usr/local; do
   if [ -d "$p/bin" ]; then
     PATH="$p/bin:$PATH"

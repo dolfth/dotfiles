@@ -1,25 +1,19 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# The HA updater. An omp run installs pending Home Assistant updates over
-# the API (agent-jobs/ha-update.md). The report run works without a sandbox
-# and sends over ntfy.
+# Install pending Home Assistant updates with omp. The report run sends through
+# ntfy without a sandbox.
 #
-#   mise run ha-update            the agent run  (agent: dev.mise.ha-update)
-#   mise run ha-update report     the ntfy report (agent: dev.mise.ha-update-report)
+#   mise run ha-update            agent run (dev.mise.ha-update)
+#   mise run ha-update report     ntfy report (dev.mise.ha-update-report)
 #   mise run ha-update profile    print the generated job profile
 #
-# The ha-monitor pattern (mise-tasks/_agent-job.sh). The differences: a
-# weekly clock (the run-to-report gap covers 90 min of run plus the restart
-# margin), a window of 8 days for old state instead of
-# 24 h, REST only with no websockets venv, and no notes across runs. The
-# draft is the only write the agent has. This job changes HA. The network
-# allow-list (HA plus the model ports) is the write guard, and the rule to
-# write the draft after each install makes a killed run's report name the
-# exact point where the work stopped.
+# This weekly job uses REST without a websockets venv and keeps no notes across
+# runs. Its draft is the only agent write. The network allow-list guards HA
+# writes, and the draft records the exact stop point after a killed run.
 #
-# "Did not run in the last 8 days" before the first Friday is the clock,
-# not a fault. Run `mise run ha-update` once to write the first log line.
+# A missing first log line before the first Friday is normal. Run once to
+# initialize it.
 
 set -uo pipefail
 
@@ -29,8 +23,7 @@ repo="$HOME/.config/mise"
 
 job_name="ha-update"
 ha_repo="$HOME/code/homeassistant"
-# The address and the API keys sit outside the repo. The preflight skips
-# with a hint when the file is absent. The nwa HA repo .env is the source.
+# Read the HA address and token outside the repo; skip with a hint if absent.
 ha_host="$(cat "$HOME/.config/ha/host" 2>/dev/null || true)"
 ha_url="http://${ha_host}:8123"
 repo_label="HA repo"
@@ -41,10 +34,8 @@ draft="$work/update-report-draft.md"
 token="$work/.ha_token"
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/ha-update.log"
-# The splash-fn model, pinned to the version ha-monitor uses. One client
-# uses the llama-swap server at a time, and another client's choice can push
-# this model out mid-run. The job's next request loads it back, and that
-# load costs once. Changing the job's model is a deliberate edit.
+# Pin the Flash-Next model. Another client can unload it; the next request
+# reloads it. Change the model deliberately.
 model="splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"
 timeout_min=90
 stale_days=8
@@ -53,8 +44,7 @@ quiet_norm="Noupdatesneeded."
 
 job_preflight() { agent_ha_preflight; }
 
-# Supervised `nono run` enforces the domain allow-list. The network is the
-# write guard.
+# nono run enforces the network allow-list, which guards HA writes.
 job_profile() {
   jq \
     --arg name "omp-job-ha-update" \

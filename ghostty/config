@@ -1,6 +1,5 @@
 # Managed by mise.
 #
-# The starship prompt and the per-host icons use codepoints from the Nerd
-# Font private use area, so the terminal needs a patched font. The package
-# list in mise.toml carries the cask font-jetbrains-mono-nerd-font.
+# Starship and the host icons use Nerd Font private-use codepoints. Install
+# font-jetbrains-mono-nerd-font from the package list in mise.toml.
 font-family = "JetBrainsMono Nerd Font"

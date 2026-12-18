@@ -1,44 +1,24 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin || test x${HOST:-none} != xgza"
-# This is the omp sandbox on gza. omp runs through two commands: omp and
-# local-omp. Each one has a profile and a root:wheel wrapper under
-# /usr/local. The check function at the end proves rules 1 to 11 on the
-# running machine. No agent entry point can use ssh: a person who needs
-# ssh runs it attended, outside the sandbox (rule 11). Other hosts skip
-# this task. mca uses omp over ssh/mosh.
+# Install and verify the omp sandbox on gza. omp and local-omp use separate
+# profiles and root:wheel wrappers under /usr/local. Run checks unsandboxed;
+# ssh requires an attended terminal outside the sandbox. Other hosts skip.
 #
 #   mise run dev-agents          check, then install (needs sudo)
 #   mise run dev-agents check    static checks only, no sudo
 #
-# 1. Block ~/.config/herdr. `herdr pane run` starts programs outside the
-#    sandbox, and its control socket is a way out.
-# 2. Remove HERDR_ENV, HERDR_SOCKET_PATH, and HERDR_CLIENT_SOCKET_PATH.
-#    Keep HERDR_AGENT. herdr reads it from the foreground process of the
-#    pane.
-# 3. Use `nono wrap`, not `nono run`. The supervisor of `nono run` takes
-#    the foreground, so panes show "unknown". local-omp wants that (#8).
-# 4. Pass --profile with a full path. A registry pack can take a name.
-# 5. root:wheel, outside $HOME, installed by copy. The agent must not edit
-#    the sandbox files that guard it.
-# 6. Allow no $HOME, ~/.ssh, or secret-manager key paths.
-# 7. Documents stay closed through default-deny. A Documents deny also
-#    blocks work there, and Bun fails when getcwd fails.
-# 8. Build local-omp's profile here from omp.json and vars.omp_base, so
-#    the profiles always share the same file rules. It uses `nono run`. Only the
-#    supervised proxy filters domains, one host at a time, so the allowed
-#    domain is 127.0.0.1 and every local port stays open.
-# 9. The daily profile blocks $HOME/.omp/profiles. local-omp keeps its
-#    sessions and memory out of any session with network access.
-# 10. The daily profile allows ~/.tsk. The offline profiles block it. One
-#     store serves every repo, so offline work must not change the shared
-#     board.
-# 11. The daily profile blocks /usr/bin/ssh. Seatbelt cannot filter by port,
-#     and the domain proxy cannot carry SSH (nono#756). The file block is
-#     the only guard the kernel enforces. It removes the tool. The network
-#     path stays. ssh-keygen works, so commit signing works. Nothing
-#     re-allows ssh: nwa-omp was the exception, and the syncthing report
-#     transport replaced its unattended use (T54).
+# 1. Block ~/.config/herdr and its control socket.
+# 2. Deny HERDR_ENV and socket vars; keep HERDR_AGENT.
+# 3. Use nono wrap for omp; local-omp uses nono run for filtering.
+# 4. Pass full profile paths.
+# 5. Install root:wheel copies outside $HOME.
+# 6. Allow no $HOME, ~/.ssh, or secret-manager keys.
+# 7. Keep Documents denied by default.
+# 8. Generate local-omp's profile from omp.json and vars.omp_base.
+# 9. Keep local-omp state outside the daily profile.
+# 10. Allow the shared tsk store only in the daily profile.
+# 11. Block /usr/bin/ssh; signing still works through ssh-keygen and the agent.
 
 set -euo pipefail
 
@@ -61,9 +41,7 @@ raw_dst=/usr/local/bin/omp-unsandboxed
 # Invisible to the daily sandbox (rule 9).
 local_state="$HOME/.omp/profiles/local"
 
-# The version is the mise [tools] entry in mise.gza.toml. `mise ls` reads
-# it from the local mise data, with no network. A missing entry stops the
-# task: the install below would have nothing to copy.
+# Read the omp version from the local mise data. A missing pin stops the install.
 omp_version=$(mise ls github:can1357/oh-my-pi --json 2>/dev/null | jq -r '.[0].version // empty')
 if [ -z "$omp_version" ]; then
   echo "dev-agents: github:can1357/oh-my-pi not configured or not installed. Run: mise install" >&2
@@ -72,9 +50,8 @@ fi
 
 fail() { echo "dev-agents check: $*" >&2; exit 1; }
 
-# nono may print an update-nudge block before the verdict (0.82.0 does).
-# The verdict is the answer: keep everything from the first DENIED or
-# ALLOWED line on, so the case matches below see a clean start.
+# Strip nono's update notice before the verdict so case matching sees a clean
+# start at the first DENIED or ALLOWED line.
 nono_why() {
   nono why "$@" 2>&1 | awk '/^(DENIED|ALLOWED)/{f=1} f'
 }
@@ -87,8 +64,7 @@ omp_base() {
   printf '%s' "$base"
 }
 
-# Build this from omp.json, so the two profiles always share the same file
-# rules.
+# Generate the local profile from omp.json so both profiles share file rules.
 gen_local_profile() {
   jq --arg base "$(omp_base)" '
     .meta.name = "local-omp"
@@ -102,20 +78,15 @@ gen_local_profile() {
 ##### check: prove rules 1 to 11 on this machine ##############################
 
 check() {
-  # Strict mode fails when an installed file differs from the repo. Lenient
-  # mode runs before install. The install below updates old files, so it must
-  # not fail on them.
+  # Strict mode rejects drift; lenient mode runs before the install updates old files.
   local strict="${1:-strict}"
-  # A sandbox cannot see /usr/local/etc/nono. An unreadable file then reads
-  # as a missing file. nono sets NONO_CAP_FILE.
+  # A sandbox cannot see /usr/local/etc/nono. NONO_CAP_FILE identifies that case.
   [ -z "${NONO_CAP_FILE:-}" ] || fail "running inside a nono sandbox. The check must run unsandboxed. Run 'mise run dev-agents check' from a normal terminal"
   command -v nono >/dev/null || fail "nono not installed, it is a declared brew package. Run mise bootstrap"
   command -v jq >/dev/null || fail "jq not installed"
 
-  # nono tests a path at the deepest parent folder that exists. On a fresh
-  # machine a missing folder reads as blocked, so the ALLOW tests below fail
-  # before install_stack ever runs. Seatbelt itself ignores existence,
-  # and the install creates these dirs again.
+  # nono checks the deepest existing parent. Create directories before running
+  # ALLOW tests; Seatbelt ignores existence and install recreates them.
   mkdir -p "$HOME/.tsk" "$HOME/.omp/agent" "$HOME/.omp/profiles/local/agent/memories/mnemopi"
 
   nono profile validate "$profile_src" >/dev/null || fail "profile does not validate"
@@ -129,8 +100,7 @@ check() {
   # Rule 1: the profile blocks the socket dir, and nono agrees.
   jq -e '.filesystem.deny | index("$HOME/.config/herdr")' "$profile_src" >/dev/null \
     || fail "profile does not deny \$HOME/.config/herdr"
-  # No `| head -1` here. An early exit sends SIGPIPE to nono, and pipefail
-  # turns that into exit 141.
+  # Do not use head -1: SIGPIPE plus pipefail can turn a successful nono call into 141.
   local why
   why=$(nono_why --profile "$profile_src" --unix-socket "$HOME/.config/herdr/sessions/check/herdr.sock" 2>&1 || true)
   case "$why" in DENIED*) ;; *) fail "nono why: herdr socket not denied (${why:-no output})" ;; esac
@@ -141,8 +111,7 @@ check() {
   docs_why=$(nono_why --profile "$profile_src" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
   case "$docs_why" in DENIED*) ;; *) fail "nono why: \$HOME/Documents not denied (${docs_why:-no output})" ;; esac
 
-  # Rules 8 and 9: build local-omp's profile here, never store it in the repo
-  # (#8).
+  # Generate local-omp's profile in a temporary file, not in the repo.
   local gen
   gen="$(mktemp)"
   gen_local_profile > "$gen" || fail "cannot generate local-omp profile"
@@ -198,8 +167,7 @@ check() {
   grep -q "export BUN_INSTALL_CACHE_DIR=" "$wrapper_src" \
     || fail "wrapper does not redirect the Bun install cache. ~/.bun is denied, and the memory embedder stops working"
 
-  # The same checks for the local wrapper, but run, not wrap. wrap hosts no
-  # proxy.
+  # Check the local wrapper too, but require run rather than wrap: wrap has no proxy.
   grep -q -- "--profile $local_profile_dst" "$local_wrapper_src" \
     || fail "local wrapper does not pass --profile $local_profile_dst (a full path)"
   grep -q "nono run " "$local_wrapper_src" \
@@ -279,9 +247,7 @@ check() {
     echo "  (stale: $stale. The install below refreshes it)"
   fi
 
-  # The wrapper must come first on PATH. A brew omp sorts before it. grep must
-  # read to EOF, because an early exit sends SIGPIPE to brew, and pipefail
-  # turns that into a failure.
+  # Keep the wrapper first on PATH. Read grep to EOF to avoid SIGPIPE failures.
   if [ -x /opt/homebrew/bin/omp ] || [ -x "$(brew --prefix 2>/dev/null)/bin/omp" ]; then
     echo "  warning: a brew-managed omp still shadows the wrapper on PATH"
   fi
@@ -298,9 +264,7 @@ check() {
 
 ##### install: root files, sudo, TTY check as in system-check #################
 
-# Do not name this function `install`. bash runs functions before binaries, so
-# the install calls below then call this function again. They also start with
-# `command install`.
+# Name this install_stack so bash does not resolve it instead of the install binary.
 install_stack() {
   # A bootstrap run with no person present cannot answer a password prompt.
   if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
@@ -351,9 +315,7 @@ install_stack() {
   mkdir -p "$HOME/.config/herdr" "$HOME/.omp/agent" "$HOME/.cache/nono-tmp/omp" \
            "$HOME/.local/share/uv" "$HOME/.local/bin" "$HOME/.config/git" "$HOME/.tsk"
 
-  # The git pieces for a closed ~/.ssh: the PUBLIC key of the Secure Enclave
-  # handle, and a known_hosts copy. The agent signs with the handle and cannot
-  # read the handle file here.
+  # Copy the public Secure Enclave key and known_hosts for signing with ~/.ssh blocked.
   if [ -f "$HOME/.ssh/id_ecdsa_sk.pub" ]; then
     cmp -s "$HOME/.ssh/id_ecdsa_sk.pub" "$HOME/.config/git/sign.pub" \
       || command install -m 644 "$HOME/.ssh/id_ecdsa_sk.pub" "$HOME/.config/git/sign.pub"
@@ -378,8 +340,7 @@ install_stack() {
   cmp -s "$agents_local_src" "$local_state/agent/AGENTS.md" \
     || command install -m 644 "$agents_local_src" "$local_state/agent/AGENTS.md"
 
-  # Retire the nwa-omp install (T54): the ssh-capable entry point is gone.
-  # Unconditional: every path goes, whichever of them still exists.
+  # Remove the retired nwa-omp profile and root files on every run.
   echo "==> Retiring the nwa-omp profile tree and root files"
   rm -rf "$HOME/.omp/profiles/nwa"
   sudo rm -f /usr/local/bin/nwa-omp /usr/local/etc/nono/nwa-omp.json

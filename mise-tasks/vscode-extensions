@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# The vscodium extensions. mise has no marketplace backend, so this list is
-# the manifest. Reinstalling an extension that is present finishes quickly
-# with no change.
+# Install the vscodium extensions. mise has no marketplace backend, so this
+# list is the manifest. Reinstalling a present extension is a quick no-op.
 set -uo pipefail   # No -e. One failed extension must not stop the bootstrap.
 
 if ! command -v codium >/dev/null 2>&1; then
@@ -9,9 +8,8 @@ if ! command -v codium >/dev/null 2>&1; then
   exit 0
 fi
 
-# Mise files keep their own formatter: run the command "Mise: Run mise fmt".
-# Tombi reorders sections and folds TOML 1.1 arrays, and the config gate
-# refuses the result on mise*.toml.
+# Use "Mise: Run mise fmt" for mise files. Tombi reorders sections and folds
+# TOML 1.1 arrays, which the config gate rejects on mise*.toml.
 echo "==> Installing VS Code extensions"
 for ext in \
   hverlin.mise-vscode \

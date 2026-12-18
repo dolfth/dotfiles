@@ -1,17 +1,14 @@
 function up --description 'Upgrade macOS software: Command Line Tools, mise itself, brew packages, App Store, mise tools'
-    # macOS never installs Command Line Tools updates by itself, and brew
-    # refuses to build from source with outdated ones.
+    # Install Command Line Tools updates; brew cannot build with outdated tools.
     for label in (softwareupdate -l 2>/dev/null | string match -r '(?<=Label: )Command Line Tools.*')
         sudo softwareupdate -i $label
     end
 
     set -l brew_prefix (brew --prefix 2>/dev/null)
 
-    # The dev.mise.* agents keep their old keg loaded until restart. Record
-    # each keg's target, the "/" sentinel keeps absent kegs index-aligned,
-    # and kickstart the ones that moved. splash has no agent of its own. A
-    # moved splash keg restarts llama-swap, and llama-swap reloads its
-    # engines on demand.
+    # Record keg targets before upgrading. The "/" sentinel keeps missing kegs
+    # index-aligned. Kickstart agents whose targets moved; splash restarts
+    # llama-swap, which reloads its engines on demand.
     set -l servers splash llama-swap syncthing
     set -l agents llama-swap llama-swap syncthing
     set -l kegs_before
@@ -22,15 +19,12 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise itse
         end
     end
 
-    # Upgrades in the brew ecosystem stay with brew. mise cannot evaluate
-    # every tap formula (one can read MacOS inside on_macos, and mise's
-    # evaluator defines no MacOS constant) and an abort stops the whole
-    # manager. mise defers brew-owned casks to brew anyway. brew upgrade
-    # covers formulae and casks in one pass, as up did before the
-    # migration. mise keeps the declaration, the install and the status.
+    # Leave formula and cask upgrades to brew. mise cannot evaluate every tap
+    # formula, and one failure stops the manager. brew upgrade handles both in
+    # one pass; mise still declares, installs, and reports their status.
     brew update; and brew upgrade
 
-    # App Store auto-updates are off (com.apple.commerce AutoUpdate).
+    # App Store auto-updates are disabled (com.apple.commerce AutoUpdate).
     type -q mas; and mise bootstrap packages upgrade --manager mas
 
     if test -n "$brew_prefix"
@@ -47,16 +41,12 @@ function up --description 'Upgrade macOS software: Command Line Tools, mise itse
         end
     end
 
-    # mise updates itself from its releases: signature checked, versions
-    # at least 24 h old. Brew no longer owns mise; the package list has no
-    # mise entry. The gza pull daemon keeps its own copy current through
-    # --self-update.
+    # mise self-update verifies release signatures and versions at least 24 h old.
+    # The gza pull daemon updates its own copy with --self-update.
     mise self-update
 
-    # mise owns the declared tool versions. Where modules declare none,
-    # `mise upgrade` has nothing to do.
+    # mise upgrades declared tools; modules without tool pins need no action.
     mise upgrade
 
-    # LuxMini is a macos-app package in mise.gza.toml. Bump the version and
-    # sha256 there; the next mise bootstrap installs the new pin.
+    # LuxMini is pinned in mise.gza.toml. Update its version and sha256 there.
 end

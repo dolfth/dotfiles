@@ -9,14 +9,13 @@ gitdir=$(git rev-parse --git-dir)
 marker="$gitdir/mise-check-pass"
 tree=$(git write-tree)   # The index the commit will capture.
 
-# Amending or re-committing right after a commit is the common loop.
+# Skip a repeated check when the tree is unchanged.
 if [ -f "$marker" ] && grep -qx "$tree" "$marker"; then
   exit 0
 fi
 
 if mise run check; then
-  # The trailing true. On a first run, tail of the not-yet-existing marker
-  # fails the group and skips the mv.
+  # Keep the trailing true so a missing marker does not fail the group.
   { printf '%s\n' "$tree"; tail -n 9 "$marker" 2>/dev/null; true; } >"$marker.tmp" && mv "$marker.tmp" "$marker"
   exit 0
 fi

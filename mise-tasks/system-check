@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Runs from the bootstrap final hook. The user-level parts apply without
-# sudo. The system part needs a TTY, so an unattended bootstrap skips it
-# instead of waiting at a password prompt.
+# Run user-level settings without sudo. The system part needs a TTY; unattended
+# bootstraps skip it instead of waiting for a password.
 
 set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defaults, killall).
 
@@ -12,9 +11,8 @@ set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defau
 
 ##### Sandboxed app defaults (need Full Disk Access) ##########################
 #
-# Sandboxed apps (Mail, TextEdit, Displays, Safari) keep their domain in a
-# container that only Full Disk Access can write. Reading the TCC db needs
-# the same right, so the line below tests the right first.
+# Mail, TextEdit, Displays, and Safari need Full Disk Access for their
+# containers and the TCC read probe.
 fda=1
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
   fda=
@@ -47,16 +45,12 @@ if [ -n "$fda" ]; then
   defaults write com.apple.Safari DefaultBrowserSearchProviderIdentifier -string com.duckduckgo
 fi
 
-# Finder: new windows open Home. $USER expands here, and it cannot expand
-# in the declarative defaults.
+# Open new Finder windows at Home; system-check expands $USER here.
 defaults write com.apple.finder NewWindowTargetPath -string "file:///$USER/"
 
-# Dock: the Downloads tile. Folder tiles sit in persistent-others, and
-# mise's dock.apps never touches that key. A tile needs $HOME plus binary
-# data. The tile must be a directory-tile with an unscoped `book` bookmark,
-# or the Dock shows "?". No public tool makes these exact bytes, so this
-# code compares shape, not bytes, and leaves an existing directory-tile
-# alone. Restart the Dock only after a write.
+# Create the Downloads Dock tile in persistent-others. Compare tile shape rather
+# than bookmark bytes, leave an existing directory tile alone, and restart Dock
+# only after a write.
 dock_rc=0
 timeout 90 swift -suppress-warnings - <<'EOF' || dock_rc=$?
 import Foundation
@@ -81,7 +75,7 @@ else {
     print("  Dock: no bookmark for \(dl.path). Downloads tile left as it was")
     exit(1)
 }
-// Microseconds since 1970. The Dock stores this unit in its tiles.
+// Dock tile timestamps use microseconds since 1970.
 func macEpoch(_ u: URL) -> Int64 {
     let d = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?
         .contentModificationDate ?? Date(timeIntervalSince1970: 0)
@@ -113,8 +107,7 @@ if [ "$dock_rc" = 13 ]; then
   killall Dock >/dev/null 2>&1 || echo "  Dock: restart failed. The tile appears when the Dock next starts"
 fi
 
-# Manual light or dark mode conflicts with the automatic switch, which
-# mise.toml declares. `defaults delete` exits 1 when the key is already gone.
+# Remove manual AppleInterfaceStyle when automatic switching is declared.
 if defaults read NSGlobalDomain AppleInterfaceStyle >/dev/null 2>&1; then
   defaults delete NSGlobalDomain AppleInterfaceStyle
 fi
@@ -123,9 +116,7 @@ chflags nohidden "${HOME}/Library" 2>/dev/null || true
 
 ##### UI restart (only when a domain they read changed) ######################
 #
-# Killing Dock and WindowManager rebuilds Spaces and makes AeroSpace place
-# the windows again. Restart them only when the bootstrap changed a setting
-# the UI reads.
+# Restart Dock and WindowManager only when a setting they read changed.
 # shellcheck source=mise-tasks/_defaults.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_defaults.sh"
 
@@ -158,11 +149,8 @@ set -eo pipefail   # After sudo succeeds: stop on real failures.
 
 ##### MagicDNS in /etc/resolv.conf ############################################
 #
-# Programs that read this file (bun, Go without cgo) never see the Tailscale
-# resolver. Writing the resolver into the file keeps them working when other
-# clients stop rewriting it. The search domain is the machine's tailnet
-# name. The code reads it from the resolver Tailscale installed, and never
-# from a committed literal.
+# Write Tailscale resolvers for programs that read /etc/resolv.conf directly;
+# take the search domain from Tailscale's resolver, not a committed literal.
 tailnet="$(tailnet_domain)"
 if [ -z "$tailnet" ]; then
   echo "  resolv.conf: no tailnet domain from scutil --dns (Tailscale not logged in?). Skipped"
@@ -177,9 +165,7 @@ fi
 
 ##### Power management ########################################################
 #
-# mise declares the pmset -a profile (gza: mise.gza.toml, with
-# autorestartatconnect). Only what pmset -a cannot express stays here. An
-# unknown host gets the laptop profile.
+# Keep only pmset settings that the declarative profile cannot express.
 
 if [ "${KIND:-laptop}" != desktop ]; then
   # Laptop: sleep when idle, sooner on battery than on AC.
@@ -213,21 +199,16 @@ if [ "${KIND:-laptop}" = "desktop" ]; then
 
   ##### Screen Sharing ########################################################
   #
-  # Run bootout first. bootstrap skips a loaded job, so a job that a macOS
-  # update left disabled stays disabled, and every connection then fails as
-  # "not permitted". If a client is still denied after this, turn Screen
-  # Sharing off and on once in System Settings. The Disabled key itself is
-  # declared in the gza module.
+  # Boot out Screen Sharing before enabling it; a loaded disabled job otherwise
+  # stays disabled and rejects connections.
   sudo launchctl bootout system/com.apple.screensharing 2>/dev/null || true
   sudo launchctl enable system/com.apple.screensharing >/dev/null || true
   sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null || true
 
   ##### Remote Login (SSH) ####################################################
   #
-  # Password auth stays on for the pre-unlock sshd. On macOS 26+, ssh with
-  # the account password unlocks FileVault after a power cut (man
-  # apple_ssh_and_filevault). Use launchctl, because `systemsetup` needs
-  # Full Disk Access.
+  # Keep password auth for pre-unlock sshd. Use launchctl because systemsetup
+  # needs Full Disk Access.
   sudo launchctl enable system/com.openssh.sshd >/dev/null || true
   sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || true
 
@@ -235,8 +216,7 @@ fi
 
 ##### FileVault ################################################################
 #
-# Not automatable. `fdesetup enable` asks for the recovery key
-# interactively, and that key must never print to stdout.
+# FileVault needs the recovery key interactively; never print it.
 
 fv_status="$(fdesetup status 2>/dev/null || true)"
 case "$fv_status" in
@@ -246,10 +226,6 @@ esac
 
 ##### Manual checklist ########################################################
 #
-# Not scriptable, because SIP protects the TCC database:
-#   - Full Disk Access for the terminal (~/Library/Mail, /dev)
-#   - Accessibility for window managers and hotkey tools
-#   - Screen Recording for capture tools
-#   - iCloud sign-in and services
+# Manual checks: Full Disk Access, Accessibility, Screen Recording, and iCloud sign-in.
 
 echo "==> System settings applied."

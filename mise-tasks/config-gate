@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Fail if the mise config does not parse, holds unknown fields, or is not formatted"
-# mise warns about a misspelled key on stderr and continues. A command must
-# fail on it, before the slow phases start. The pre-packages hook, the check
-# task, and the CI workflow all call this task.
+# mise warns about misspelled keys and continues. Fail before the slow phases
+# start. The pre-packages hook, check task, and CI workflow call this task.
 
 set -uo pipefail
 
@@ -13,8 +12,8 @@ if ! mise env >/dev/null 2>"$tmp"; then
   echo "the mise config does not parse" >&2
   exit 1
 fi
-# "unknown field" names a top-level typo, "unknown key" a nested one, for
-# example inside [bootstrap.settings.macos]. Catch both.
+# "unknown field" is a top-level typo; "unknown key" is nested, as in
+# [bootstrap.settings.macos]. Reject both.
 if grep -qE 'unknown (field|key)|did you mean' "$tmp"; then
   cat "$tmp" >&2
   rm -f "$tmp"
@@ -22,11 +21,8 @@ if grep -qE 'unknown (field|key)|did you mean' "$tmp"; then
   exit 1
 fi
 rm -f "$tmp"
-# Editor and CI share one style: the one `mise fmt` writes. A misspelled
-# value is still caught by the parse pass above; here a file that merely
-# drifted from `mise fmt` fails. A host config loads only in its own
-# environment, so every mise.<env>.toml needs its own MISE_ENV run, or this
-# host never reads the other host's file and drift hides.
+# Use the formatter shared by editors and CI. Check the base config and each
+# mise.<env>.toml under its own MISE_ENV so host-only drift cannot hide.
 fmt_rc=0
 mise fmt --check || fmt_rc=1
 for f in mise.*.toml; do

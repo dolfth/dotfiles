@@ -1,6 +1,5 @@
 # shellcheck shell=bash
-# Shared defaults domain list. Source from defaults-snapshot and system-check
-# so the list stays in one place.
+# Shared UI defaults domains, sourced by defaults-snapshot and system-check.
 _UI_DOMAINS=(
   com.apple.dock com.apple.spaces com.apple.WindowManager
   com.apple.finder com.apple.menuextra.clock NSGlobalDomain
@@ -14,9 +13,8 @@ _UI_DOMAINS=(
   com.apple.Displays-Settings.extension
 )
 
-# Export the UI domains to stdout. defaults-snapshot hashes this before the
-# bootstrap writes, and system-check hashes it after.
-# controlcenter and the per-host NSGlobalDomain live under -currentHost.
+# Export domains for before/after hashes. Include controlcenter and the
+# per-host NSGlobalDomain.
 snap() {
   for d in "${_UI_DOMAINS[@]}"; do
     defaults export "$d" - 2>/dev/null || true

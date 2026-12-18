@@ -1,35 +1,26 @@
-# The main model entry point for the GPU on gza. Every bootstrap renders
-# this file whole to ~/.config/llama-swap/config.yaml. Additions made from
-# the UI do not last, so edit this source. llama-swap runs one model at a
-# time. The 96 GiB memory ceiling rejects no request below it, so two
-# resident servers run each other's Metal clients out of memory.
+# GPU model entry point on gza. Bootstrap renders this source to
+# ~/.config/llama-swap/config.yaml; UI edits do not survive. llama-swap runs
+# one model at a time because the 96 GiB ceiling cannot fit two resident
+# servers and their Metal clients.
 #
-# This listener faces the tailnet. The API key guards it, and secret()
-# renders it from the bootstrap secret llama_swap_key ([bootstrap.secrets]
-# in mise.gza.toml). A missing secret stops the run before mise writes, so
-# an empty key never lands here. The model servers bind loopback only. The
-# key's grants sit in the auth file beside this one, rendered from the same
-# secret (llama-swap/auth.yaml.tera).
+# The listener faces the tailnet. The API key comes from bootstrap secret
+# llama_swap_key; a missing secret stops rendering before mise writes. Model
+# servers bind loopback only. Grants live in the adjacent auth file.
 healthCheckTimeout: 600 # the 111 GB flash-next load takes longer than the 120 s default
 logLevel: info
 logTimeFormat: rfc3339
-# A model server writes its own progress to its own stdout. Unless this names
-# upstream, the door records only "upstream command exited prematurely" and a
-# model that dies during prepare leaves no reason behind. Accepted: none,
-# both, or a comma separated list of proxy, upstream, http. A boolean fails
-# the config parse, so the door would not start.
+# Upstream logs explain prepare failures that the proxy would otherwise hide.
+# Accepted values: none, both, or a comma-separated proxy, upstream, http list.
+# A boolean fails config parsing and prevents startup.
 logToStdout: upstream
 
-# The hooks run in order, and a refused key moves on to the next one. The
-# file hook carries the key with its grants; the apiKeys hook behind it is
-# the fallback that keeps the door working when the auth file breaks, because
-# a bad file makes llama-swap refuse every key in it until it is fixed. Never
-# put use: allow after a key hook: a wrong key would then get full access.
+# Auth hooks run in order. authFile carries keys and grants; apiKeys is a
+# fallback if the auth file breaks. Never put use: allow after a key hook:
+# a wrong key would receive full access.
 auth:
   - use: authFile
     settings:
-      # Must be absolute. The file is re-read when it changes, so a key edit
-      # needs no restart of the door.
+      # Use an absolute path. The file reloads on change, so key edits need no restart.
       path: /Users/dolf/.config/llama-swap/auth.yaml
   - use: apiKeys
     settings:
@@ -37,50 +28,37 @@ auth:
         - '{{ secret(name="llama_swap_key") }}'
 
 models:
-  # The keys are the IDs clients request. They match the model names of
-  # splash itself, so the picker ID, splash's --model, and v1/models all
-  # agree.
+  # Client request IDs match splash model names so picker, --model, and v1/models agree.
 
   "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL":
-    # Qwen4-35B-A3B: 35B total, 3B active, 1M native context, 3 points under
-    # Flash-Next on the AA index. --model-dir takes the local files, so no
-    # Hub pull: 30.45 GB of base plus the 21.8 GB n-gram table in shard 2.
-    # Both paths are Hugging Face cache snapshots, the same layout every other
-    # pool model uses, so ~/.cache stays Time Machine excluded.
-    # --max-memory 56G bounds the Metal plan (weights plus KV at
-    # --max-context 262144), --ple-memory 8G caches table rows and lets the
-    # rest stream. --max-cache-disk 24G stays inside the volume's free space.
-    # A local prepare asks the Hub for nothing, so the family's DFlash2 draft
-    # must be on disk as well. Without --draft-model splash refuses to start:
-    # "cannot resolve incoai/Qwen4-35B-A3B-DFlash2 ... preparing local files
-    # asks no Hub". The family's draft is incoai/Qwen4-35B-A3B-DFlash2 since
-    # splash 1.8.0: RadixArk's draft, fine-tuned on long-context data. Fetch
-    # with huggingface_hub snapshot_download in splash's bundled python
-    # (/opt/homebrew/opt/splash/libexec/python/bin/python3 -s).
+    # 35B total, 3B active, 1M native context; 3 AA-index points below Flash-Next.
+    # Use local HF cache snapshots so prepare needs no Hub access and ~/.cache stays
+    # Time Machine excluded. --model-dir loads 30.45 GB of weights plus the 21.8 GB
+    # n-gram table in shard 2. --max-memory 56G bounds weights and KV at 262144 context;
+    # --ple-memory 8G caches table rows while the rest stream. --max-cache-disk 24G fits
+    # free space. A local prepare needs the family's DFlash2 draft on disk; without
+    # --draft-model splash refuses to start. The draft is incoai/Qwen4-35B-A3B-DFlash2
+    # since splash 1.8.0. Fetch with huggingface_hub snapshot_download using splash's
+    # bundled Python: /opt/homebrew/opt/splash/libexec/python/bin/python3 -s.
     name: "Qwen4 35B A3B (Splash)"
     cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL --model-dir /Users/dolf/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/400b9113d44de8dfb8541a690aebbeaf8f597d3b/UD-Q6_K_XL --draft-model /Users/dolf/.cache/huggingface/hub/models--incoai--Qwen4-35B-A3B-DFlash2/snapshots/c5a9152602aa9af9165e518f1df3aa09688217fe --port 8000 --host 127.0.0.1 --max-memory 56G --ple-memory 8G --max-context 262144 --idle-release 15m --max-cache-disk 24G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8000
 
   "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL":
-    # Flash-Next: 125B MoE (6B active) plus a 51B PLE table, image size
-    # 111 GB. Every flag is a decision made from measured numbers:
-    #   --max-memory 86G keeps the expert store and KV under the memory
-    #     ceiling. About 6 GiB stay for the GUI's Metal clients. 90G only
-    #     doubles the KV pool. At 50G, 23% of the expert slots wait, and the
-    #     speed falls to about 25 tok/s.
-    #   --idle-release 15m. At 3m, one day of agent work released and
-    #     restored the model 19 times.
-    #   --max-cache-disk 64G. auto used a 32 GiB quota and hit 100% while
-    #     the disk had 357 GB free.
-    #   --thinking-token-budget 8192. One request wrote 26,856 thinking
-    #     tokens.
+    # 125B MoE, 6B active, plus a 51B PLE table; image size 111 GB.
+    # Flags come from measurements:
+    #   --max-memory 86G keeps experts and KV below the ceiling and leaves about
+    #     6 GiB for Metal clients. 90G only enlarges KV; 50G leaves 23% of expert
+    #     slots waiting and drops to about 25 tok/s.
+    #   --idle-release 15m avoids 19 unload/reload cycles in a day of agent work.
+    #   --max-cache-disk 64G; auto's 32 GiB quota filled while 357 GB was free.
+    #   --thinking-token-budget 8192 covers a 26,856-token request.
     name: "Qwen3.8 Flash-Next (Splash)"
     cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL --port 8100 --host 127.0.0.1 --max-memory 86G --idle-release 15m --max-cache-disk 64G --thinking-token-budget 8192
     proxy: http://127.0.0.1:8100
 
 hooks:
   on_startup:
-    # The default model for the background jobs, preloaded. Scheduled jobs
-    # then start without paying for a load.
+    # Preload the default background-job model so scheduled jobs avoid a load.
     preload:
       - "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"

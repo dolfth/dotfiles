@@ -1,33 +1,19 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# The repo's own self-test, wired in automatically. The pre-commit and
-# pre-push hooks refuse unchecked trees, and the final hook ends every
-# bootstrap with this task. Seven parts:
-#   1. Config: `mise env` must parse clean and `mise fmt --check` must find
-#      the files formatted. A misspelled key normally only warns, and this
-#      part turns that into a failure.
-#   2. Shellcheck: every task script, helper, and hook.
-#   3. Idempotence: `mise dot diff` must be empty. A diff means the files
-#      have moved apart from the repo.
-#   4. Audit: the audit agent is loaded, and its log is within 8 days.
-#   5. Agent jobs: on gza, the run agents of ha-monitor, ha-repair,
-#      ha-update, and nwa-health are loaded, the report agent of each pair
-#      too (dev.mise.ha-report for the two HA loop jobs), and their recent
-#      runs are
-#      fresh (daily 2 d, weekly 8 d). A schedule that stopped cannot report
-#      its own stop.
-#   6. Auth file: on gza, ~/.config/llama-swap/auth.yaml holds the seeded
-#      key as its SHA-256, holds one key, and has the rendered mode. The
-#      door's config must not set apiKeys beside the auth chain.
-#   7. Launchd agent set: every loaded dev.mise.* agent in the user's gui
-#      domain has a [bootstrap.macos.launchd.agents] section in the config.
-#      `apply` never removes an agent that left the config, so a retired
-#      job keeps its plist and keeps firing.
-# The omp sandbox blocks the dotfile targets, so part 3 skips itself there.
-# A root run (the bootstrap end hook) cannot see the user's HOME or the
-# user's gui domain. Parts 3 to 5 report unverifiable there, and never
-# assert. Run this task from a normal shell for it to mean anything.
+# Run the repo checks from hooks and the final bootstrap hook. Seven parts:
+#   1. Config: mise env parses and mise fmt --check passes.
+#   2. Shellcheck: check every task script, helper, and hook.
+#   3. Idempotence: mise dot diff must be empty.
+#   4. Audit: dev.mise.audit is loaded and audit.log is less than 8 days old.
+#   5. Agent jobs: on gza, run and report agents are loaded and recent.
+#   6. Auth: on gza, auth.yaml contains the seeded key's SHA-256, one key,
+#      mode 600, and no competing top-level apiKeys setting.
+#   7. Launchd: loaded dev.mise.* agents have config declarations; apply does
+#      not remove retired agents.
+# The omp sandbox blocks dotfile targets, so part 3 skips there. Root runs
+# cannot inspect the user's HOME or gui domain; parts 3-5 report unverifiable
+# and do not assert. Run from a normal shell for a meaningful result.
 
 set -uo pipefail   # No -e. Every part runs and reports, and the exit code adds up the failures at the end.
 
@@ -35,9 +21,8 @@ set -uo pipefail   # No -e. Every part runs and reports, and the exit code adds 
 . "$(dirname "$0")/_path.sh"
 
 rc=0
-# The omp sandbox answers EPERM for ~/Library. A plain test reads that as
-# "not there". This function asks ls what it saw: "visible", "absent", or
-# "denied".
+# Distinguish visible, absent, and sandbox-denied paths. EPERM looks like
+# absence to a plain test.
 file_state() {
   local out
   out=$(ls -d "$1" 2>&1) && { echo visible; return; }
@@ -45,8 +30,7 @@ file_state() {
 }
 
 echo "== 1. config gate"
-# The same task the pre-packages hook and the CI workflow call. It fails on
-# a parse error and on unknown fields or keys.
+# Use the same config gate as the pre-packages hook and CI.
 if gate_out=$(mise run config-gate 2>&1); then
   echo "   ✅ config loads clean"
 else
@@ -59,9 +43,7 @@ if ! command -v shellcheck >/dev/null 2>&1; then
   echo "   ❌ shellcheck missing. It is a package: mise bootstrap packages apply brew:shellcheck" >&2
   rc=1
 else
-  # Use find, not a glob. shellcheck refuses a directory argument without -r,
-  # and a plain glob hands it mise-tasks/hooks. -x follows
-  # `# shellcheck source=` into _defaults.sh.
+  # find supplies files to shellcheck; -x follows source= directives.
   if find mise-tasks -type f -print0 | xargs -0 shellcheck -x nono/omp-wrapper.sh; then
     echo "   ✅ clean: $(find mise-tasks -type f | wc -l | tr -d ' ') task scripts + wrapper + hooks"
   else
@@ -70,14 +52,11 @@ else
 fi
 
 echo "== 3. dotfiles idempotence"
-# The dot diff renders every template. No dotfile template needs a secret
-# since the llama-swap key files moved to the root files phase
-# (bootstrap.files in mise.gza.toml), so no secret supply lives here.
+# Templates need no secret: llama-swap key files render in bootstrap.files.
 if [ "$(id -u)" -eq 0 ]; then
   echo "   ⚠️ running as root: the dotfiles sit in the user's HOME. Leg skipped. Run as the user"
 else
-  # Sandbox probe. The omp sandbox answers EPERM for the target dir, and
-  # `[ -e ]` reads that the same as absence, so ask ls what it saw.
+      # EPERM looks like absence to [ -e ]; use ls to identify sandbox denial.
   probe=$(ls "$HOME/.config/starship.toml" 2>&1)
   case "$probe" in
     *"Operation not permitted"*)
@@ -142,12 +121,9 @@ fi
 fi
 
 echo "== 5. agent job logs (gza)"
-# The host test uses HOST, not the readability of the plist. The sandbox
-# blocks ~/Library/LaunchAgents, and a plain test reports such a blocked
-# dir as empty.
-# launchctl and ~/Library/Logs answer even inside the sandbox, as part 4
-# shows. ha-monitor, ha-repair, and nwa-health run daily (fresh <=2d), ha-update weekly
-# (<=8d).
+# Use HOST rather than plist readability to select the host. The sandbox blocks
+# ~/Library/LaunchAgents. ha-monitor, ha-repair, and nwa-health run daily;
+# ha-update runs weekly. Their freshness limits are two and eight days.
 h="$(host_id)"
 if [ "$(id -u)" -eq 0 ]; then
   echo "   ⚠️ running as root: the job agents live in the user's gui domain. Unverifiable here. Run as the user"
@@ -217,11 +193,9 @@ done
 fi
 
 echo "== 6. llama-swap auth file (gza)"
-# The root files phase renders the door's key file from the same secret as
-# config.yaml. This leg asks whether the rendered digest is the digest of the
-# seeded key, so a stale render or a hand-edited auth file fails here and not
-# at the next client request. A root run (the bootstrap final hook) has a HOME
-# of its own, so it names the account's path.
+# Render the door key from the same secret as config.yaml. Compare its digest
+# with the seeded key so stale or hand-edited auth files fail before a client
+# request. Root runs use the account's absolute path.
 h="$(host_id)"
 if [ -z "$h" ]; then
   echo "   ⏭️ HOST unset, run through mise (the host module sets it): skipped"
@@ -263,13 +237,9 @@ else
 fi
 
 echo "== 7. launchd agent set"
-# `mise bootstrap macos launchd-agents apply` installs and loads what the
-# config declares. It never unloads an agent that left the config: the old
-# plist stays and its clock keeps firing. Two retired HA report clocks sent
-# a pair of extra ntfy messages a day this way. Compare the loaded gui
-# agents with the configured names. Only the services table is a loaded
-# agent; the disabled-services table also lists retired labels as inert
-# bookkeeping and must not fire this leg.
+# launchd-agents apply installs declared agents but never unloads retired ones.
+# Compare loaded gui agents with configured names. Ignore the disabled-services
+# table, which contains inert retired labels.
 h="$(host_id)"
 if [ "$(id -u)" -eq 0 ]; then
   echo "   ⚠️ running as root: the agents live in the user's gui domain. Unverifiable here. Run as the user"

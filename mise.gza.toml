@@ -1,18 +1,14 @@
-# gza: the always-on desktop. It runs the local model servers and hosts
-# omp. Select it with env = ["gza"].
+# gza runs the local model servers and hosts omp. Select with env = ["gza"].
 
 [vars]
 host = "gza"
 accent = "color_red"
 icon = "\U000F01C4"  # nf-md-desktop-mac
-# The model servers are local on this machine. The base config uses the
-# tailnet FQDN.
+# gza uses loopback for model servers; the base config uses the tailnet FQDN.
 omp_base = "127.0.0.1"
-# A var, not [env]. launchd templates see only the OS environment.
+# Use a var, not [env], because launchd templates see only the OS environment.
 WIRED_LIMIT_MB = "98048"
-# The LaunchAgents run the daemon's root-owned release copy, not the
-# interactive one: the same invariant as the root-owned sandbox profiles.
-# The pull daemon keeps it current with --self-update.
+# LaunchAgents use the daemon's root-owned release copy. The pull daemon updates it with --self-update.
 mise_bin = "/usr/local/libexec/mise-real/mise"
 
 [env]
@@ -20,23 +16,16 @@ HOST = "gza"
 KIND = "desktop"
 
 [tools]
-# omp's pin. dev-agents copies this install to the fixed sandbox path
-# under /usr/local. The release publishes SHA256SUMS.txt, and the github
-# backend verifies the download against it. The asset is a bare binary:
-# format reads it as it is. bin must not name it omp: mise puts this tool
-# dir first on PATH, and a staging binary named omp hides the
-# /usr/local/bin nono wrapper (dev-agents). bin names it omp-release
-# instead. mise.gza.lock records the URL and the checksum. `mise upgrade`
-# bumps the pin.
+# Pin omp for dev-agents to copy under /usr/local. The release provides SHA256SUMS.txt
+# and the github backend verifies it. Use a raw asset named omp-release so the mise tool
+# directory cannot shadow the /usr/local/bin wrapper. The lockfile records URL and checksum;
+# mise upgrade bumps the pin.
 "github:can1357/oh-my-pi" = { version = "19.2.1", asset_pattern = "omp-darwin-arm64", format = "raw", bin = "omp-release", os = "macos" }
 
-# gza packages: the model servers and the agent stack. The LaunchAgents in
-# this file run the servers, not `brew services`: that starts a second copy
-# on the same port, throttled. mise finds every tap by name.
+# Install model servers and the agent stack. LaunchAgents run them instead of brew services,
+# which would start a second copy on the same port.
 [bootstrap.packages]
-# A bare name resolves against the official Homebrew index, and the index
-# answers 404 for a tap formula: up failed on llama-swap. The two server
-# formulae carry their full user/tap/name. herdr and nono are official.
+# Use full user/tap/name for tapped formulae; a bare name can 404 against the official index.
 "brew:incoai/tap/splash" = "latest"
 "brew:mostlygeek/llama-swap/llama-swap" = "latest"
 "brew:herdr" = "latest"
@@ -54,11 +43,9 @@ KIND = "desktop"
 env = "LLAMA_SWAP_KEY"
 description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/api_key on gza)"
 
-# The model entry point. It holds the two model servers as child processes
-# and switches them per request.
+# Run llama-swap as the model entry point, switching child model servers per request.
 [bootstrap.macos.launchd.agents.llama-swap]
-# Flags, keys, and preload sit in the rendered config. Model server output
-# arrives here too, because that config sets logToStdout: upstream.
+# Render flags, keys, and preload in config.yaml; upstream output goes to this log.
 program = "{{ system_brew_prefix }}/opt/llama-swap/bin/llama-swap"
 args = [
   "--config",
@@ -74,20 +61,15 @@ environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 kickstart = true
-# The reload waits until the running requests finish. Idle means the
-# /api/events snapshot line carries no "requests" key, because Go drops the
-# empty array. The key is read at check time.
+# Reload after requests finish. An idle /api/events snapshot has no requests key because Go
+# omits the empty array.
 restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
 
-# The llama-swap model servers are loopback child processes, not
-# LaunchAgents. Only the port 9292 entry faces the tailnet, and it carries
-# the API key.
+# Model servers are loopback children, not LaunchAgents. Only port 9292 faces the tailnet
+# and requires the API key.
 
-# The HA health check (mise-tasks/ha-monitor). bootstrap loads the job and
-# never starts it: a start outside the schedule writes a false log line.
-# The task header covers the work dir, the sandbox, and the secrets.
-# The report is not a clock of its own: dev.mise.ha-report sends the
-# monitor and the repair worker as one daily message (mise-tasks/ha-report).
+# Load ha-monitor without starting it; an off-schedule start writes a false log line.
+# dev.mise.ha-report combines monitor and repair reports.
 [bootstrap.macos.launchd.agents.ha-monitor]
 program = "{{ vars.mise_bin }}"
 args = ["run", "ha-monitor"]
@@ -112,11 +94,8 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The HA repair worker (mise-tasks/ha-repair). The 06:33 run starts after
-# ha-monitor's kill limit (04:38 + 90 min), so the day's filings are on the
-# board before the worker claims. An empty queue skips in the preflight,
-# before the model loads (mise-tasks/ha-repair). The report runs on the
-# shared ha-report clock.
+# Start ha-repair after ha-monitor's kill limit so filings reach the board first.
+# An empty queue skips before model load; reports use the shared ha-report clock.
 [bootstrap.macos.launchd.agents.ha-repair]
 program = "{{ vars.mise_bin }}"
 args = ["run", "ha-repair"]
@@ -129,8 +108,7 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
 run_at_load = false
 kickstart = false
 
-# The HA updater (mise-tasks/ha-update). It changes HA, so the network
-# allow-list is the guard for the writes.
+# ha-update changes HA, so its network allow-list guards writes.
 [bootstrap.macos.launchd.agents.ha-update]
 program = "{{ vars.mise_bin }}"
 args = ["run", "ha-update"]
@@ -155,10 +133,7 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-update-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The external health check of nwa from the reports nwa pushes into the
-# syncthing share ~/code/nwa-health (mise-tasks/nwa-health). The job reads
-# the synced copy and runs no ssh, so no launchd job needs the Secure
-# Enclave key any more (T54).
+# Read nwa's synced reports without ssh; no Secure Enclave key is needed in launchd.
 [bootstrap.macos.launchd.agents.nwa-health]
 program = "{{ vars.mise_bin }}"
 args = ["run", "nwa-health"]
@@ -183,10 +158,7 @@ stderr_path = "{{ env.HOME }}/Library/Logs/nwa-health-report.out.log"
 run_at_load = false
 kickstart = false
 
-# The state trees of the agent jobs. The first run of each job creates its
-# tree too, but the secrets are copied before that run, so the dirs must
-# exist first. mise reads and creates these user-owned dirs without sudo,
-# so an unattended run over ssh works (T53).
+# Create agent state directories before the first run so secrets can be copied without sudo.
 [bootstrap.directories."~/.local/state/agent-jobs/ha-monitor/work"]
 os = "macos"
 
@@ -199,23 +171,17 @@ os = "macos"
 [bootstrap.directories."~/.local/state/agent-jobs/nwa-health"]
 os = "macos"
 
-# sysctl resets at boot. run_at_load applies the value again, and kickstart
-# covers later changes.
+# Reapply sysctl at boot and after later changes.
 [bootstrap.macos.launchd.daemons.wired-limit]
 program = "/usr/sbin/sysctl"
 args = ["-w", "iogpu.wired_limit_mb={{ vars.WIRED_LIMIT_MB }}"]
 run_at_load = true
 kickstart = true
 
-# LuxMini, the menu-bar app for the front LED. Upstream publishes no tap,
-# so brew cannot install it. mise fetches the pinned DMG, verifies the
-# checksum, and installs the bundle. Take both values for a new release
-# from the release's SHA256SUMS.txt
-# (https://github.com/bastiencantet/luxmini-public/releases). adopt accepts
-# the bundle the removed mise-tasks/luxmini left. Never run
-# `mise bootstrap --upgrade` past this entry: the app self-updates through
-# Sparkle, and upgrade would install an older declared version over a
-# newer bundle.
+# LuxMini has no brew tap. mise fetches the pinned DMG, verifies its checksum, and installs
+# the bundle. Read new version and checksum from SHA256SUMS.txt. Do not run mise bootstrap
+# --upgrade: Sparkle self-updates LuxMini and upgrade could replace a newer bundle with the
+# declared older version.
 [bootstrap.packages."macos-app:luxmini"]
 version = "0.5.4"
 url = "https://github.com/bastiencantet/luxmini-public/releases/download/v{{version}}/LuxMini-{{version}}.dmg"
@@ -223,8 +189,7 @@ sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d3532"
 artifact = "LuxMini.app"
 adopt = true
 
-# mise writes the differing values with one sudo pmset -a. The laptop
-# -b/-c split cannot be put here, so it stays in system-check.
+# Keep the laptop -b/-c split in system-check because mise writes one sudo pmset -a profile.
 [bootstrap.settings.macos.power]
 sleep = 0
 disksleep = 0
@@ -236,18 +201,15 @@ displaysleep = 15
 autorestart = true
 womp = true
 tcpkeepalive = true
-# "Start up when power is connected" (macOS 26.5+, Mac mini 2024+ and
-# newer). pmset -g custom lists the key, so status reads it back.
+# autorestartatconnect needs macOS 26.5+ and Mac mini 2024+; pmset -g custom lists the key.
 autorestartatconnect = 1
 
-# fdesetup status says On (T51). The recovery key sits in the password
-# manager, never in the repo. The check hard-fails every bootstrap while
-# the disk is unencrypted, so FileVault cannot silently turn off.
+# Require FileVault On and fail bootstrap otherwise. Keep the recovery key in the password
+# manager, never in the repo.
 [bootstrap.settings.macos.expect]
 filevault = true
 
-# A true Disabled key makes every Screen Sharing connection fail as
-# "not permitted". system-check reloads the job; the key lives here.
+# A true Disabled key rejects every Screen Sharing connection. system-check reloads the job.
 [[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.screensharing"
 key = "Disabled"
@@ -255,16 +217,11 @@ scope = "system"
 value = false
 
 [bootstrap.settings.macos.defaults."com.bastiencantet.luxmini"]
-# The setting the app writes itself. Restarting LuxMini shows the icon
-# again.
+# Pin the app-written setting; restarting LuxMini restores the icon.
 "ui.hide_icon" = true
 
-# These three files render the llama-swap secret, so the root files phase
-# renders them. The account's dotfiles phase cannot see root-only secrets:
-# the pull daemon keeps LLAMA_SWAP_KEY in root's environment, and the
-# account's parts get a fresh environment (mise bootstrap pull docs). The
-# files phase renders as root and writes the account's paths with the
-# account's ownership.
+# Render secret-bearing files as root so the pull daemon can supply secrets. Write them with
+# account ownership; the account dotfiles phase cannot see root-only secrets.
 [bootstrap.files."/Users/dolf/.omp/agent/models.yml"]
 source = "./omp/agent/models.yml.tera"
 template = true
@@ -272,10 +229,8 @@ owner = "dolf"
 group = "staff"
 mode = "0600"
 
-# The door's key file, the path its authFile hook names. The key is rendered
-# as its SHA-256, so no key material of any kind sits in this repo. The same
-# phase writes it and config.yaml; the gated restart of the agent is a later
-# phase, so the door never reloads onto a config whose auth file is absent.
+# Render auth.yaml as a SHA-256 digest with no key material. Write it with config.yaml before
+# the gated restart so the door never loads a config without its auth file.
 [bootstrap.files."/Users/dolf/.config/llama-swap/auth.yaml"]
 source = "./llama-swap/auth.yaml.tera"
 template = true
@@ -283,7 +238,7 @@ owner = "dolf"
 group = "staff"
 mode = "0600"
 
-# llama-swap reads this path (--config), never the repo.
+# llama-swap reads this rendered path, never the repo source.
 [bootstrap.files."/Users/dolf/.config/llama-swap/config.yaml"]
 source = "./llama-swap/config.yaml.tera"
 template = true
@@ -294,7 +249,6 @@ mode = "0600"
 [dotfiles]
 "~/.omp/agent/config.yml" = "omp/agent/config.yml"
 
-# A copy. herdr writes its config file again by itself (reset-keys, the
-# first-run setup).
+# Deploy herdr config as a copy because herdr rewrites it during reset and first-run setup.
 "~/.config/herdr/config.toml" = { source = "herdr/config.toml", mode = "copy" }
 

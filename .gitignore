@@ -1,20 +1,15 @@
-# Per-machine config. Holds which environment modules to load, see README.
+# Per-machine environment selection; see README.
 miserc.local.toml
-# The SD backup source list. It names personal documents, so it stays out
-# of git entirely.
+# SD backup source list. It contains personal document names.
 sd-backup.local.list
 # mise's own runtime state.
 *.log
-# mise.lock and mise.gza.lock are committed on purpose: the locked install
-# contract, checked by CI with `mise lock --check`.
-# omp's config lock. The deployed config is a symlink into the repo, so omp
-# resolves it to the real path and leaves its 0-byte flock sentinel file
-# there. omp leaves it inert when it exits, and every run brings it back.
+# Commit both lockfiles; CI checks them with `mise lock --check`.
+# omp resolves the deployed symlink and leaves a zero-byte flock sentinel;
+# it is inert between runs and recreated on the next run.
 omp/agent/*.lock
-# omp's session lock for the in-memory database. The `<dbPath>.ses` sidecar
-# name derives from SQLite's `:memory:` name with no special case for it, so
-# the file lands in the current directory. Every interactive run rewrites
-# it.
+# SQLite derives the .ses sidecar name from :memory:, so it lands in the
+# current directory and interactive runs rewrite it.
 :memory:.ses
-# Finder's per-directory metadata. Rewritten on every window visit.
+# Finder metadata is rewritten on every window visit.
 .DS_Store

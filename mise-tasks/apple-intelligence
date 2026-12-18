@@ -2,26 +2,24 @@
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin || test $(uname -m) != arm64 || test $(sw_vers -productVersion | cut -d. -f1) -lt 27"
 # Remove Apple Intelligence with pared (https://github.com/4evy/pared).
-# Every feature goes off, the managed profile blocks re-downloads (without
-# it, blocking needs supervised MDM), and the downloaded models go. SIP
-# stays on. Off Apple silicon or below macOS 27 this task makes no changes.
+# Disable every feature, install a managed profile to block downloads, and
+# remove downloaded models. SIP stays enabled. This task is a no-op off Apple
+# silicon or before macOS 27.
 
 set -uo pipefail   # No -e. One failing step must not stop the rest.
 
 ##### 1. The pared binary from mise ##########################################
 #
-# mise installs github:4evy/pared from the release tarball and verifies the
-# published .sha256 sidecar. The version is the [tools] entry in mise.toml.
-# No brew formula exists: the tap's formula builds from source and needs
-# full Xcode.
+# mise installs pared from the release tarball and verifies its .sha256
+# sidecar. The [tools] entry in mise.toml pins the version. There is no brew
+# formula because the tap builds from source and needs full Xcode.
 
 pared="$(mise which pared 2>/dev/null || true)"
 if [ -z "$pared" ]; then
   echo "  pared not installed. Run: mise install" >&2
   exit 0
 fi
-# The fetched copy the pre-mise task left. The mise install is the only
-# pared now.
+# Remove the retired pre-mise copy; mise installs the only pared now.
 if [ -d "${HOME}/.local/share/pared" ]; then
   rm -rf "${HOME}/.local/share/pared"
   echo "  removed the retired ~/.local/share/pared"
@@ -29,9 +27,8 @@ fi
 
 ##### 2. The policy: every feature off #######################################
 #
-# A sandboxed domain that cannot be written without Full Disk Access fails
-# the command, not the run. Later steps do not depend on those writes, and
-# the next bootstrap with Full Disk Access re-applies them.
+# Full Disk Access failures affect only sandboxed writes. Later steps can
+# continue; a later bootstrap with access reapplies them.
 
 if "$pared" disable all; then
   echo "  policy: every feature disabled (Siri included)"
@@ -41,11 +38,9 @@ fi
 
 ##### 3. The profile (the one manual step) ###################################
 #
-# `pared profile open` stages the .mobileconfig and opens System Settings.
-# The person at the machine does the click.
-# /Library/Managed Preferences/com.apple.MobileAsset.plist is the marker:
-# absent means no profile, so the step opens again. Never replace an
-# installed profile here.
+# pared profile open stages the .mobileconfig and opens System Settings.
+# The person at the machine installs it. The MobileAsset plist marks an
+# installed profile; never replace one.
 
 if [ -f "/Library/Managed Preferences/com.apple.MobileAsset.plist" ]; then
   echo "  profile installed (the download blocks are in place)"
@@ -64,10 +59,8 @@ fi
 
 ##### 4. Model cleanup #######################################################
 #
-# Removal works through the daemon and always runs. The profile blocks
-# re-downloads. The folder check needs Full Disk Access, so without it the
-# result is reported unverified. Warnings only: this never stops the
-# bootstrap.
+# Run model cleanup through the daemon. The profile blocks re-downloads.
+# Full Disk Access is needed to verify folder removal; failures only warn.
 
 fda=1
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then

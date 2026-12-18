@@ -1,13 +1,11 @@
-# Managed by mise as a copy, not a symlink. herdr writes this file itself,
-# in reset-keys and in the first-run wizard. Through a symlink those writes
-# and their backup files land in the repo checkout. The saved SSH
-# machines are app state. They live in this directory, not in the repo.
+# Deploy as a copy. herdr rewrites this file during reset-keys and the
+# first-run wizard; a symlink would write backups into the repo. Saved SSH
+# machines are app state in this directory, not repo content.
 
-# The first-run notification wizard saves its answer into this file, so the
-# opt-out is set up front.
+# Disable the first-run notification wizard, which writes this file.
 onboarding = false
 
-# prefix is ctrl+b. `type = "pane"` opens a real terminal pane that closes
+# The prefix is ctrl+b. type = "pane" opens a terminal pane that closes
 # when the agent exits.
 [[keys.command]]
 key = "prefix+alt+c"
@@ -21,9 +19,7 @@ type = "pane"
 command = "omp"
 description = "sandboxed oh-my-pi"
 
-# The tsk board. herdr-plugins registers these bindings with
-# `tsk setup herdr` and leaves them alone once they are present. Where tsk
-# is not installed the keys do nothing.
+# tsk bindings are registered by `tsk setup herdr`; missing tsk leaves them inert.
 [[keys.command]]
 key = "prefix+t"
 type = "plugin_action"
@@ -35,18 +31,15 @@ key = "prefix+a"
 type = "plugin_action"
 command = "herdr-tsk.quick-capture"
 description = "tsk quick capture"
-# Pinned value. herdr's UI rewrites it on first use. Pinning keeps the file
-# equal to the source and `mise dot status` clean.
+# Pin this value because herdr's UI rewrites it on first use.
 [ui]
 agent_panel_sort = "spaces"
-# A window raise forces a full repaint when this is true. The repaint
-# stutters while agents stream output. Trade-off: rare stale pixels can
-# stay until the next real redraw.
+# Avoid full repaints on window focus while agents stream output. Rare stale
+# pixels can remain until the next real redraw.
 redraw_on_focus_gained = false
 
-# "New worktree" checks out <directory>/<repo>/<branch-slug> as a workspace
-# grouped with its repo, one checkout and one agent per branch. Pinned to
-# the default herdr documents, for the same reason as above.
+# New worktree uses <directory>/<repo>/<branch-slug>, with one checkout and
+# one agent per branch. Keep the default herdr path.
 [worktrees]
 directory = "~/.herdr/worktrees"
 

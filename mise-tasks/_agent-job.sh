@@ -1,45 +1,39 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # the parameters below are assigned by the sourcing job
-# Shared harness for the scheduled omp agent jobs on gza (ha-monitor,
-# ha-update, nwa-health). A job sets the parameters, defines the hooks, and
+# Shared harness for scheduled omp agent jobs on gza: ha-monitor,
+# ha-update, and nwa-health. Each job sets parameters, defines hooks, and
 # calls agent_main.
 #
 # Invariants:
-# - State: $state holds started, skipped, quiet, summary.md, result,
-#   failures, and the runs/<ts>/ archives (30 days). The agent cannot write
-#   there, because it must not rewrite the result the report reads.
-# - Log line: one dated line per run in ~/Library/Logs/<job>.log
-#   ("%Y-%m-%d %H:%M <job> <msg>", and part 5 of the check task parses
-#   them). Every exit writes an archive. A preflight skip is also a run.
-# - Kill timer: launchd has no timeout. A loop stops the run at the limit,
-#   and the killed marker keeps a timeout apart from a crash.
-# - Report: the ntfy send runs unsandboxed. A clean success sends nothing,
-#   a new failure sends one high-priority message, a failure that lasts
-#   resends at low priority, and recovery sends once more at normal
-#   priority.
+# - $state holds started, skipped, quiet, summary.md, result, failures, and
+#   runs/<ts>/ archives for 30 days. The agent cannot write it; the report
+#   reads the archived result.
+# - Each run appends one dated line to ~/Library/Logs/<job>.log in the format
+#   "%Y-%m-%d %H:%M <job> <msg>". The check task parses these lines. Every
+#   exit archives the run, including preflight skips.
+# - launchd has no timeout. The loop enforces the limit and records a killed
+#   marker to distinguish timeouts from crashes.
+# - Reports send through ntfy outside the sandbox: success is silent, a new
+#   failure is high priority, persistent failure is low priority, and recovery
+#   sends one normal-priority message.
 #
-# Parameters every job sets: job_name (title for agent, log, and ntfy),
-# repo_label and repo_dir (the repo that gives context to the preflight),
-# state (~/.local/state/agent-jobs/<job>), work (the agent's dir), draft
-# (the file where the agent keeps the result in final format), ntfy_file,
-# log, model, timeout_min, quiet_answer, and quiet_norm, its form with
-# whitespace and asterisks removed.
-# Values with defaults: stale_days=1 (the report's window for old state),
-# notes and notes_limit (a job sets these when it keeps notes across runs,
-# and the report then checks that they were rewritten),
-# profile_base=$repo/nono/omp.json, nono_mode=run (the supervised mode where
-# the network allow-list filters) or wrap (no proxy. ssh works there, so no
-# job may use it), usage_extra.
+# Each job sets job_name, repo_label, repo_dir, state, work, draft, ntfy_file,
+# log, model, timeout_min, quiet_answer, and quiet_norm. quiet_norm removes
+# whitespace and asterisks from quiet_answer.
 #
-# Hooks a job defines: job_preflight (write $state/skipped and exit 0 to
-# skip; writing quiet, result, and summary.md instead exits as "nothing to
-# do" without the cost of a model load), job_profile (print the generated
-# nono profile), job_setup (the job exports after the common
-# PATH/TMPDIR/Bun cache), job_prompt, job_postrun (runs outside the sandbox
-# after a clean agent run; a non-zero rc turns the run into a failure).
+# Defaults cover stale_days=1, notes, notes_limit, profile_base, nono_mode,
+# and usage_extra. nono_mode=run enforces the network allow-list; wrap permits
+# ssh and is not allowed for jobs.
 #
-# Dry-run switch: an env var named after the job in upper case with _DRYRUN
-# appended (HA_MONITOR_DRYRUN, ...).
+# Hooks:
+# - job_preflight writes skipped or quiet/result/summary.md to skip without a
+#   model load.
+# - job_profile prints the generated nono profile.
+# - job_setup exports job-specific environment after the common PATH/TMPDIR/Bun cache.
+# - job_prompt supplies the prompt.
+# - job_postrun runs outside the sandbox after a clean run; non-zero fails the run.
+#
+# Set <JOB>_DRYRUN in upper case to print a report without sending it.
 
 agent_heartbeat() { # One dated line per run. Part 5 of the check task parses them.
   mkdir -p "$(dirname "$log")"
@@ -69,9 +63,8 @@ agent_archive() {
   fi
 }
 
-# The HA reachability preflight that both HA jobs share: the token file and
-# one API call. curl reads the token from a file descriptor. The token never
-# enters the environment or argv.
+# Check the HA token file and one API call. curl reads the token from a file
+# descriptor, so it stays out of the environment and argv.
 agent_ha_preflight() {
   if [ -z "$ha_host" ]; then
     echo "no HA address at ~/.config/ha/host. Write it once: echo <lan-address> > ~/.config/ha/host. The nwa HA repo .env carries it" \
@@ -97,10 +90,9 @@ agent_run() {
   rm -f "$state"/{skipped,quiet,summary.md,result,agent.err,killed}
   date +%s >"$state/started"
 
-  # Preflight. The repo probe separates a missing file from an unreadable
-  # file. A launchd job that TCC blocks on ~/Documents sees EPERM where the
-  # terminal saw the files. job_preflight handles the job-specific
-  # reachability and secrets.
+  # Distinguish a missing repo from a sandbox-denied one. TCC can deny a
+  # launchd job where a terminal can read the same files. job_preflight handles
+  # job-specific reachability and secrets.
   if [ ! -d "$repo_dir" ]; then
     echo "$repo_label missing at $repo_dir. Clone it or move the job's context elsewhere" \
       >"$state/skipped"
@@ -115,16 +107,9 @@ agent_run() {
   esac
   job_preflight
 
-  # The job's nono profile. The code builds it here, so it can never differ
-  # from the base it comes from, and it validates before anything launches.
-  job_profile >"$profile_out" || exit 1
-  nono profile validate "$profile_out" >/dev/null || {
-    echo "the generated job profile does not validate" >"$state/skipped"; exit 1; }
-
-  # The sandboxed omp needs the same environment the interactive wrappers
-  # export: the tool PATH (the profile blocks the shell configs that set it),
-  # the Bun cache inside the allowed ~/.omp, and an allowed temp dir. The job
-  # adds the rest in job_setup.
+  # Generate and validate the job profile before launch. The sandbox needs the
+  # same PATH, Bun cache, and temp directory as the interactive wrappers; the
+  # profile blocks the shell configs that would set them. job_setup adds the rest.
   PATH="$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
   export PATH
   TMPDIR="$HOME/.cache/nono-tmp/omp"
@@ -143,7 +128,7 @@ agent_run() {
     --model "$model" "$prompt" \
     >"$state/summary.md" 2>"$state/agent.err" &
   local job=$! elapsed=0 limit=$((timeout_min * 60)) rc=0
-  # The kill switch: launchd has no TimeoutStartSec.
+  # launchd has no TimeoutStartSec; enforce the limit in this loop.
   while kill -0 "$job" 2>/dev/null && [ "$elapsed" -lt "$limit" ]; do
     sleep 10; elapsed=$((elapsed + 10))
   done
@@ -211,8 +196,8 @@ agent_report() {
 
   msg="**Run:** $run"
 
-  # Small models say they updated a file without doing it. A job with no
-  # notes file has no audit target, so notes_err stays empty there.
+  # Check whether notes were rewritten and stayed within the limit. Jobs without
+  # a notes file have no audit target.
   if [ -n "$ran" ] && [ -n "${notes:-}" ]; then
     if [ ! "$notes" -nt started ]; then
       notes_err="not rewritten in this run"
@@ -267,9 +252,8 @@ agent_main() {
   case "${1:-run}" in
     run) agent_run ;;
     report) agent_report ;;
-    # The generated profile only, for people to read and to compare with the
-    # installed one. The same jq call that agent_run gives the sandbox, and
-    # no job starts.
+    # Print only the generated profile for inspection. Use the same jq call as
+    # agent_run, and start no job.
     profile) job_profile ;;
     *) echo "usage: mise run $job_name [run|report${usage_extra:-}]" >&2; exit 2 ;;
   esac

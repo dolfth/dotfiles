@@ -1,5 +1,4 @@
-# Upgrade mise on every host before you raise this number. An older mise
-# refuses every command.
+# Raise min_version only after upgrading every host. Older mise versions refuse all commands.
 min_version = "2026.12.8"
 
 [env]
@@ -16,13 +15,10 @@ icon = "\U000F033D"   # nf-md-linux
 # You can address every host as <host>.<tailnet>.
 tailnet = "foxhound-insen.ts.net"
 
-# The model-server host overrides this value with 127.0.0.1. MagicDNS
-# resolves the FQDN, and never the bare hostname.
-omp_base = "gza.foxhound-insen.ts.net"
-
-# The allowed_signers template renders this list, so every host verifies
-# every other host. This is not the dolfth.keys account list: the nwa
-# entry is a read-only deploy key. Login uses [bootstrap.ssh.authorized_keys].
+# gza overrides omp_base with 127.0.0.1. MagicDNS resolves the FQDN, not the
+# bare hostname. Render allowed_signers for every host; the nwa entry is a
+# read-only deploy key, not a login key. Login keys use
+# [bootstrap.ssh.authorized_keys].
 ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBCbdjfDCSx5E5Anyo4DTXvwIYokuEZF86w/AEErOZ27DLKdxJ84eSmpRraJWNhqjXD9BcxrVAZI0nG1+5R85WXIAAAAEc3NoOg== mca
@@ -32,29 +28,24 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 
 # A launchd job inherits exactly this PATH, and no other directory.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
-# The mise binary the LaunchAgents run. mise left brew (the installer owns
-# it now), so program must never point at the brew path again: a missing
-# binary makes launchd fail every spawn with EX_CONFIG. Default: the
-# interactive release copy, kept current by `up`. gza overrides it with the
-# daemon's root-owned copy: unattended jobs run a root-owned binary.
+# Use the interactive release copy for interactive hosts. gza overrides it
+# with the daemon's root-owned copy so unattended jobs do not run a user-owned
+# binary. Never point mise_bin back at brew.
 mise_bin = "{{ env.HOME }}/.local/bin/mise"
 
 [tools]
 # The asset pattern names the CLI tarball, so the .app zip never wins.
 "github:4evy/pared" = { version = "2.2.0", asset_pattern = "pared-macos-arm64.tar.gz", os = "macos" }
 
-# A "latest" entry is satisfied by the installed version: apply installs
-# what is missing and upgrades nothing. An off-name tap repository needs a
-# [bootstrap.brew.taps] URL.
+# A latest entry installs only missing tools; it does not upgrade existing ones.
+# Off-name tap repositories need [bootstrap.brew.taps] URLs.
 [bootstrap.brew]
-# Take over what brew installed instead of replacing it. A replaced app
-# loses its privacy grants (TCC).
+# Adopt brew installations instead of replacing them; replacement loses TCC privacy grants.
 adopt = true
 
 [bootstrap.packages]
-# mise is not here: mise installs and updates itself from its releases.
-# Interactive hosts run `mise self-update` (the `up` command does it); the
-# gza pull daemon runs --self-update. min_version gates every host.
+# mise installs and updates itself from releases. Interactive hosts use mise self-update;
+# the gza pull daemon uses --self-update. min_version gates every host.
 "brew:bat" = "latest"
 "brew:dust" = "latest"
 "brew:exiftool" = "latest"
@@ -73,8 +64,7 @@ adopt = true
 "brew:smarzban/tap/tsk" = "latest"
 "brew:uv" = "latest"
 
-# Lulu's first run waits for approval in Privacy & Security. The
-# tailscale-app pkg may ask for sudo at apply.
+# Lulu waits for approval in Privacy & Security. The Tailscale app package may request sudo during apply.
 "brew-cask:nikitabobko/tap/aerospace" = "latest"
 "brew-cask:balenaetcher" = "latest"
 "brew-cask:brave-browser" = "latest"
@@ -108,8 +98,8 @@ adopt = true
 "mas:6745342698" = "latest"
 
 [bootstrap.macos]
-# mise installs the missing Command Line Tools before the packages.
-# softwareupdate runs as root, so a bootstrap over SSH needs no GUI dialog.
+# mise installs missing Command Line Tools before packages. softwareupdate runs as root,
+# so SSH bootstrap needs no GUI dialog.
 command_line_tools = true
 
 # launchd carries the sync, because mise 2026.10.15 renders no user-service
@@ -124,9 +114,8 @@ stdout_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/syncthing.log"
 kickstart = true
 
-# macsys creates its login item only from the menu, and its CLI has no
-# flag for it, so launchd starts it. -g keeps the window back at login.
-# Tailscale SSH and the nwa work depend on it.
+# macsys creates its login item only from the menu. launchd starts it with -g to keep the window hidden;
+# Tailscale SSH and nwa depend on it.
 [bootstrap.macos.launchd.agents.tailscale]
 program = "/usr/bin/open"
 args = ["-g", "-a", "Tailscale"]
@@ -136,9 +125,8 @@ stdout_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/tailscale.out.log"
 kickstart = true
 
-# Calendar clock only: run_at_load and kickstart stay false, because the
-# check task counts the age of audit.log. An off-schedule start writes a
-# false line. The cwd must be the repo, or mise finds no tasks.
+# Run audit from its calendar clock only. run_at_load and kickstart stay false so off-schedule
+# runs cannot write false log lines. The working directory must be the repo.
 [bootstrap.macos.launchd.agents.audit]
 program = "{{ vars.mise_bin }}"
 args = ["run", "audit"]
@@ -151,9 +139,8 @@ stderr_path = "{{ env.HOME }}/Library/Logs/audit.out.log"
 run_at_load = false
 kickstart = false
 
-# SD document backup (mise-tasks/sd-backup). start_on_mount needs mise
-# 2026.12.8 (jdx/mise#16666). launchd fires on every mount and at login;
-# the script's mount guard is the filter.
+# SD backup needs mise 2026.12.8 for start_on_mount (jdx/mise#16666). launchd fires on mount
+# and login; the script's mount guard filters.
 [bootstrap.macos.launchd.agents.sd-backup]
 program = "/bin/bash"
 args = ["{{ env.HOME }}/.config/mise/mise-tasks/sd-backup"]
@@ -164,15 +151,14 @@ environment = { "PATH" = "{{ vars.launchd_path }}" }
 stdout_path = "{{ env.HOME }}/Library/Logs/sd-backup.out.log"
 stderr_path = "{{ env.HOME }}/Library/Logs/sd-backup.out.log"
 
-# state and stealth_mode together keep SSH working. block_all or
-# allow_signed=false cuts SSH, so mise refuses them over an SSH session.
+# Keep state and stealth_mode together: block_all or allow_signed=false cuts SSH. mise refuses
+# those settings over an SSH session.
 [bootstrap.macos.firewall]
 state = "enabled"
 stealth_mode = true
 
-# The keys that may log in as dolf. nwa is a leaf: it accepts the Mac
-# keys, and no Mac trusts the nwa key. Put a rotated Mac key here and into
-# ssh_keys. Keys added by hand do not survive the next bootstrap.
+# These are the Mac keys allowed to log in as dolf. nwa is a leaf and does not trust Mac keys.
+# Add rotated Mac keys here and to ssh_keys; manual additions do not survive bootstrap.
 [bootstrap.ssh.authorized_keys.dolf]
 mode = "exact"
 keys = [
@@ -181,13 +167,12 @@ keys = [
 ]
 
 [bootstrap.hooks]
-# Both hooks run mise through mise-tasks/_path.sh, because a non-login ssh
-# session has only system dirs on PATH. Off macOS the tasks make no changes.
+# Both hooks resolve mise through _path.sh because non-login SSH has only system directories on PATH.
+# Tasks are no-ops off macOS.
 
 [bootstrap.hooks.pre-packages]
 description = "Write the miserc on a fresh Mac, gate the config parse, take the defaults snapshot, and turn brew analytics off. Packages apply in the packages phase after this hook"
-# The miserc comes first, then the config check. A misspelled key only
-# warns, so the slow phases wait for a clean parse.
+# Write miserc first, then gate the config. A misspelled key only warns, so slow phases wait for a clean parse.
 run = """
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || repo=$PWD
 . "$repo/mise-tasks/_path.sh"
@@ -222,30 +207,23 @@ run = """
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || repo=$PWD
 . "$repo/mise-tasks/_path.sh"
 resolve_mise
-# The pull daemon runs hooks as root with no TTY. The tasks below target
-# one account's home and GUI session, and the gates that guard them pass
-# wrongly for root: the Full Disk Access read succeeds, the defaults and
-# Dock tile writes land in /var/root, killall hits the signed-in user's
-# session, and check probes launchctl gui/0. Skip the chain for that
-# caller; the pull bootstrap applies the account's declarative parts as
-# the account itself.
+# The pull daemon runs hooks as root without a TTY. Skip user tasks for that caller: Full Disk Access,
+# defaults, Dock writes, killall, and launchctl gui/0 target the wrong account. The pull bootstrap
+# applies declarative parts as the account.
 if [ "$(id -u)" = 0 ] && [ ! -t 0 ]; then
   echo "==> Final hook: root without a TTY (the pull daemon). User tasks skipped"
   exit 0
 fi
-# check runs last. Its file-diff test proves this run converged.
+# Run check last; its file-diff test proves convergence.
 mise run herdr-plugins && mise run vscode-extensions && mise run dev-agents && mise run system-check && mise run apple-intelligence && mise run finder-favorites && mise run check
 """
 
 ##### macOS defaults #####
 #
-# Every bootstrap rewrites these. A hand edit reverts. Deleting a line
-# stops setting the key, and does not restore the old value. system-check
-# handles the domains that need full disk access (Mail, TextEdit, Displays,
-# Safari).
+# Every bootstrap rewrites these defaults. Hand edits revert, and deleting a line does not restore
+# the old value. system-check handles domains requiring Full Disk Access.
 
-# The empty list removes every app tile mise knows. mise cannot reach the
-# folder tiles, and system-check keeps Downloads.
+# Clear known app tiles; mise cannot reach folder tiles, and system-check keeps Downloads.
 [bootstrap.settings.macos.dock]
 apps = []
 
@@ -332,8 +310,8 @@ apps = []
 "com.apple.mouse.linear" = true
 "AppleICUForce24HourTime" = true
 "WebKitDeveloperExtras" = true
-# AppleInterfaceStyle conflicts with the automatic light/dark switch.
-# This file cannot delete a setting, so system-check removes it.
+# AppleInterfaceStyle conflicts with automatic light/dark switching. This file cannot delete it;
+# system-check removes it.
 
 [bootstrap.settings.macos.defaults."com.apple.LaunchServices"]
 # Gatekeeper still blocks unsigned apps.
@@ -342,8 +320,7 @@ apps = []
 [bootstrap.settings.macos.defaults."com.apple.print.PrintingPrefs"]
 "Quit When Finished" = true
 
-# TCC protects com.apple.universalaccess. A write without full rights
-# saves no data, and mise stops with an error on that domain.
+# TCC protects com.apple.universalaccess. A write without full rights saves nothing and fails the domain.
 [bootstrap.settings.macos.defaults."com.apple.HIToolbox"]
 # Globe key alone: 2 = emoji picker.
 "AppleFnUsageType" = 2
@@ -383,17 +360,16 @@ apps = []
 [bootstrap.settings.macos.defaults."digital.twisted.noTunes"]
 "hideIcon" = true
 
-# Safari keeps the search engine per device, and iCloud never syncs it.
-# macOS 14+ reads the choice from this system-scoped key.
+# Safari stores search engines per device and iCloud does not sync them. macOS 14+ reads this
+# system-scoped key.
 [[bootstrap.settings.macos.defaults_entries]]
 domain = "NSGlobalDomain"
 key = "NSPreferredWebServices"
 path = ["NSWebServicesProviderWebSearch"]
 value = { "NSDefaultDisplayName" = "DuckDuckGo", "NSProviderIdentifier" = "com.duckduckgo" }
 
-# Check, but download and install nothing unasked. ConfigDataInstall
-# (XProtect, Gatekeeper) and CriticalUpdateInstall need no consent. Apple
-# counts point releases as macOS updates, so installs stay off.
+# Check for updates without downloading or installing them. Apple counts point releases as macOS
+# updates, so automatic installs stay off.
 [[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.SoftwareUpdate"
 key = "AutomaticCheckEnabled"
@@ -424,8 +400,7 @@ key = "CriticalUpdateInstall"
 scope = "system"
 value = true
 
-# 2 = shown. The domain is per-host. Volume stays manual: its state sits
-# in per-machine NSKeyedArchiver blobs.
+# Bluetooth is shown with value 2. Volume is per-host because its state lives in NSKeyedArchiver blobs.
 [[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.controlcenter"
 key = "Bluetooth"
@@ -436,8 +411,7 @@ value = 2
 [bootstrap.settings.macos.login_items]
 apps = ["/Applications/LinearMouse.app"]
 
-# The one line Apple ships in sudo_local.template, written directly so no
-# TTY and no template are needed.
+# Write Apple's sudo_local template line directly; no TTY or template is needed.
 [bootstrap.files."/etc/pam.d/sudo_local"]
 os = "macos"
 owner = "root"
@@ -448,8 +422,7 @@ auth       sufficient     pam_tid.so
 """
 
 [bootstrap.remote]
-# Any machine can start the run. Run with --adopt and --update, so a host
-# behind main cannot write an old commit back over the files.
+# Remote runs need --adopt and --update so an old commit cannot overwrite files on a newer host.
 
 [bootstrap.remote.hosts.mca]
 host = "mca.foxhound-insen.ts.net"
@@ -465,11 +438,10 @@ tags = ["mac"]
 # ~/.gitconfig overrides ~/.config/git/config, so this entry keeps it away.
 "~/.gitconfig" = { mode = "absent" }
 
-# A copy, not a symlink. mise writes its managed activation block into the
-# file, and a symlink sends that edit into the tracked file.
+# Deploy fish config as a copy. mise writes its activation block into the live file; a symlink
+# would send that edit into the repo.
 "~/.config/fish/config.fish" = { source = "fish/config.fish", mode = "copy" }
-# mise owns this block, so `mise dot diff` stays clean. The static PATH
-# lines come first, so the block finds `mise`.
+# Keep mise's activation block after the static PATH lines so it can find mise.
 "~/.config/fish/config.fish/activate" = { block = """
 if status is-interactive
     mise activate fish | source
@@ -495,13 +467,11 @@ end
 # Trust is per machine. This entry travels with the checkout.
 trusted_config_paths = ["~/.config/mise"]
 
-# Installs belong to the bootstrap packages phase. A task run must not
-# reach the network first, so the config gate stays offline.
+# Install packages only in the bootstrap packages phase. Task runs stay offline so the config gate
+# remains offline.
 auto_install = false
 
 task.logs = true
 
-# A shim call from an untrusted checkout (a herdr worktree, an editor, an
-# agent) warns and runs instead of failing. Nothing from that file
-# applies. Trust still gates its tasks and hooks.
+# Untrusted shim calls warn and run without applying config. Trust still gates tasks and hooks.
 shims.untrusted_config = "skip"

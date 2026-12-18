@@ -1,30 +1,20 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# The external health check for nwa (brief: agent-jobs/nwa-health.md). nwa
-# pushes its report: a root timer on nwa writes one report daily around 06:13
-# into the send-only syncthing share ~/code/nwa-health, and this task reads
-# the synced copy. No ssh runs here any more, so no launchd job needs the
-# Secure Enclave key (task T54).
+# Check nwa health from reports it pushes through syncthing. nwa writes one
+# daily report around 06:13 into the send-only share ~/code/nwa-health; this
+# job reads the synced copy and runs no ssh.
 #
-#   mise run nwa-health            read the report + writer  (agent: dev.mise.nwa-health)
-#   mise run nwa-health report     the ntfy report (agent: dev.mise.nwa-health-report)
-#   mise run nwa-health profile    print the generated job profile
+#   mise run nwa-health            read report and write findings
+#   mise run nwa-health report     ntfy report (dev.mise.nwa-health-report)
+#   mise run nwa-health profile    print the generated profile
 #
-# Harness: mise-tasks/_agent-job.sh. The writer works the way ha-monitor
-# does: supervised `nono run`, ssh blocked by the daily profile (dev-agents
-# rule 11), an empty network allow-list, and the model host on loopback as
-# the only reachable address. The writer's files: the flake repo read-only,
-# the synced report dir read-only, notes, and draft. Keep notes and draft
-# gitignored at the repo root.
+# The harness is mise-tasks/_agent-job.sh. nono run blocks ssh and all network
+# except the loopback model host. The flake repo and synced report dir are
+# read-only; notes and draft are writable and gitignored.
 #
-# Reachability sits in the preflight: a tailscale ping plus a port-22 check.
-# Both failing is a skip with a reason and no model starts: nwa is down or
-# the tailnet is asleep. A stale or missing report is not a skip: the writer
-# reads what is there, and the brief turns staleness into the first finding.
-# Transport stays tested here. gza to nwa ssh auth is no longer tested at
-# 06:13; an auth failure surfaces when a human logs in. Re-seeding the notes
-# is an attended ssh with the Touch ID key, not a task subcommand.
+# The preflight checks Tailscale and port 22. If both fail, skip without loading
+# a model. A missing or stale report is a finding, not a skip.
 
 set -uo pipefail
 
@@ -42,26 +32,19 @@ state="$HOME/.local/state/agent-jobs/nwa-health"
 work="$nix_repo"
 notes="$work/health-notes.md"
 draft="$work/report-draft.md"
-# The syncthing folder nwa pushes into. gza holds it receive-only.
+# Receive-only syncthing folder populated by nwa.
 health_dir="$HOME/code/nwa-health"
-# The shared ntfy topic. The cc367ff rewrite dropped this line and the
-# report died on the unbound variable at its send step for 11 days.
+# Shared ntfy topic used by the report send.
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/nwa-health.log"
-# The tailnet domain is machine state, not repo content. Read it from the
-# resolver Tailscale installs. It is empty until Tailscale is logged in, and
-# the preflight below then skips with a hint.
+# Read the tailnet domain from Tailscale's resolver; empty means logged out.
 tailnet="$(tailnet_domain)"
 nwa_host="nwa.${tailnet}"
-# The tailscale CLI: the brew formula puts tailscale on PATH, the app ships
-# none, so fall back to the app binary (the tstat pattern).
+# Use the brew Tailscale CLI, falling back to the app binary.
 tailscale_cmd=(tailscale)
 command -v tailscale >/dev/null 2>&1 ||
   tailscale_cmd=(/Applications/Tailscale.app/Contents/MacOS/Tailscale)
-# The splash-fn model, pinned to the version ha-monitor uses. One client
-# uses the llama-swap server at a time, and another client's choice can push
-# out this model. The job's next request loads it back, and that load costs
-# once.
+# Pin Flash-Next; another client can unload it before the next request.
 model="splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"
 timeout_min=60
 notes_limit=6000
@@ -74,28 +57,22 @@ job_preflight() {
       >"$state/skipped"
     exit 0
   fi
-  # The transport checks replace the old ssh probe. The tailscale ping tests
-  # the tailnet path, and port 22 answers from Tailscale SSH. Either one
-  # passing is reachable; both failing is a skip with a reason.
+  # Either Tailscale ping or port 22 passing means reachable; both failing skips.
   if ! "${tailscale_cmd[@]}" ping -c 1 -timeout 8s "$nwa_host" >/dev/null 2>&1 \
      && ! nc -z -w 5 "$nwa_host" 22 >/dev/null 2>&1; then
     echo "nwa unreachable: tailscale ping and port 22 both failed ($nwa_host). The host is down or Tailscale is asleep" \
       >"$state/skipped"
     exit 0
   fi
-  # A missing or stale report is the writer's finding, not a skip. Say so on
-  # the job's stdout so the launchd log shows it too.
+  # Report missing reports on stdout so launchd logs them too.
   if [ ! -r "$health_dir/latest.md" ]; then
     echo "no report at $health_dir/latest.md. The writer reports health unknown. Check the syncthing share between nwa and gza" >&2
   fi
 }
 
-# The ha-monitor shape. This is the security boundary. The base is the daily
-# profile, so /usr/bin/ssh stays DENIED. The writer reads nwa's pushed
-# reports but can never carry them onward. Supervised run filters the
-# network, and the allow-list is empty, so no address answers except the
-# model host on loopback. The writer's files: the flake repo and the whole
-# synced report dir read-only, notes and draft writable.
+# The daily profile is the security boundary: ssh stays denied, the network
+# allow-list is empty except loopback model access, and only notes and draft
+# are writable.
 job_profile() {
   jq \
     --arg name "omp-job-nwa-health" \

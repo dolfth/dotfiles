@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# A manifest of the app state on this Mac, for diffing. It lists what is in
-# ~/Library and not in the repo, and it labels who has it. It answers: what
-# has not moved between the two Macs yet? Run it in a terminal on both
-# hosts. The omp sandbox blocks the app-support trees. Then diff the files
-# with the comments removed:
+# Write a diffable manifest of app state under ~/Library. Run on both Macs
+# from a terminal; the omp sandbox blocks app-support trees. Diff the outputs
+# without their header comments:
 #   diff <(grep -v '^#' inventory-gza.txt) <(grep -v '^#' inventory-mca.txt)
-# A '?' row on one host alone is open work. Diff the accounts on their own.
-# The credentials stay in the keychain, and the manifest names only the
-# account.
-# Label, first match wins: repo | brew:<tok> | sync | ?.
-# The saved file holds only fields that do not change, so the hosts diff
-# cleanly. Sizes go to stdout only, and --quick skips the du pass. Entries
-# that belong to Apple are filtered out.
+# A '?' row on one host is open work. Compare accounts separately. Credentials
+# stay in the keychain; the manifest names only the account.
+#
+# Labels use first match: repo | brew:<tok> | sync | ?. Keep stable fields in
+# the saved file, write sizes to stdout only, skip du with --quick, and filter
+# Apple-owned entries.
 set -euo pipefail
 shopt -s nullglob
 
@@ -25,8 +22,7 @@ LIB="$HOME/Library"
 
 lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
-# The omp sandbox probe, the same idiom as in the check task. A partial
-# manifest corrupts every diff, so the task stops instead of writing one.
+# Stop on sandbox denial; a partial manifest would corrupt the diff.
 probe=$(ls "$LIB/Application Support" 2>&1) || true
 case "$probe" in
   *"Operation not permitted"*)
@@ -34,8 +30,7 @@ case "$probe" in
     exit 1
     ;;
 esac
-# The Full Disk Access probe, the same as in system-check. Without it, the
-# account db can read empty.
+# Without Full Disk Access, the account database can read empty.
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1; then
   echo "NOTE: no Full Disk Access on this shell. The account section may miss entries." >&2
 fi
@@ -93,8 +88,7 @@ sed -n 's/.*<folder .*path="\([^"]*\)".*/\1/p' \
 # --- helpers ----------------------------------------------------------------
 lookup_in() { awk -F'\t' -v k="$1" '$1==k{print $2; exit}' "$2" 2>/dev/null; }
 
-# A repo hit: the path equals a [dotfiles] target, sits inside one, or is a
-# parent of one. A parent dir of a target holds repo state.
+# Match a path to a dotfiles target, its contents, or a parent directory.
 under_repo() {
   local p="$1" t
   while IFS= read -r t; do
@@ -141,7 +135,7 @@ emit() { # kind item path domain -> manifest line
 : > "$tmp/body"
 for d in "$LIB/Application Support"/*/; do
   n=${d%/}; n=${n##*/}
-  # Dirs the OS daemons own (OS state, not app state) and Apple names.
+  # Skip OS-owned and Apple-named directories.
   case "$n" in
     com.apple.*|AddressBook|Animoji|App\ Store|AskPermission|Automator|CallHistory*|CloudDocs|CloudKit|Configuration\ Profiles|ControlCenter|CrashReporter|DifferentialPrivacy|DiskImages|FamilySettings|FaceTime|FileProvider|IntelligenceFlow|Knowledge|MobileSync|SESStorage|SyncServices|appplaceholdersyncd|contactsd|homeenergyd|iLifeMediaBrowser|icdd|icloudmailagent|identityservicesd|locationaccessstored|networkserviceproxy|tipsd) continue ;;
   esac
@@ -154,7 +148,7 @@ for d in "$LIB/Containers"/*/; do
 done
 for d in "$LIB/Group Containers"/*/; do
   n=${d%/}; n=${n##*/}
-  # A team-id prefix (243LU875E5.groups.com.apple.podcasts) still names Apple.
+  # Team IDs do not make an Apple group container non-Apple.
   case "$n" in group.com.apple.*|com.apple.*|*com.apple.*) continue ;; esac
   emit group "$n" "${d%/}" "$(printf '%s' "${n#group.}" | sed -E 's/^[A-Z0-9]{10}\.//')"
 done
@@ -173,9 +167,8 @@ for f in /Library/LaunchAgents/*.plist /Library/LaunchDaemons/*.plist; do
 done
 adb="$LIB/Accounts/Accounts4.sqlite"
 if [ -f "$adb" ]; then
-  # ZACCOUNTTYPE is an integer foreign key. The account identity is
-  # ZACCOUNTTYPE.ZIDENTIFIER, because macOS 27 has no ZLABEL on ZACCOUNT.
-  # Three steps: names plus users, then names only, then the raw table.
+  # Account identity is ZACCOUNTTYPE.ZIDENTIFIER on macOS 27. Try names and
+  # users, then names, then raw account types.
   rows=$(sqlite3 -readonly "$adb" \
           "select lower(t.ZIDENTIFIER) ||' '|| coalesce(nullif(a.ZUSERNAME,''),'')
            from ZACCOUNT a join ZACCOUNTTYPE t on a.ZACCOUNTTYPE = t.Z_PK;" \
@@ -205,9 +198,8 @@ mv "$tmp/manifest" "$out"
 echo "saved: $out" >&2
 
 # --- report ------------------------------------------------------------------
-# Sizes first. They change between runs and corrupt the diff, so they go to
-# stdout only. The report below reads them. The manifest keeps names, not
-# paths, so each kind rebuilds its path.
+# Keep sizes out of the manifest so hosts diff cleanly; rebuild paths by kind
+# for the report.
 : > "$tmp/sizes"
 if [ -z "$quick" ]; then
   LC_ALL=C sort -u "$tmp/body" \

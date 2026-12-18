@@ -1,35 +1,19 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# The HA repair worker. An omp run (agent-jobs/ha-repair.md) works the open
-# tsk tasks of the homeassistant project: verify the finding over the
-# read-only HA API, fix the repo, commit, hand the task to review. The
-# report run works without a sandbox and sends over ntfy.
+# Repair open Home Assistant tasks with omp. Verify findings through the
+# read-only HA API, fix and commit the repo, and hand tasks to review. The
+# report run sends through ntfy without a sandbox.
 #
-#   mise run ha-repair            the agent run  (agent: dev.mise.ha-repair)
-#   mise run ha-repair report     the ntfy report, manual only -- the daily
-#                                 clock is dev.mise.ha-report, which sends
-#                                 monitor and worker as one message
-#                                 (mise-tasks/ha-report)
-#   mise run ha-repair profile    print the generated job profile
+#   mise run ha-repair            agent run (dev.mise.ha-repair)
+#   mise run ha-repair report     manual ntfy report; dev.mise.ha-report sends
+#                                 monitor and repair together
+#   mise run ha-repair profile    print the generated profile
 #
-# The ha-monitor pattern (mise-tasks/_agent-job.sh). The differences:
-# - Queue: the tsk board. ha-monitor files new problems there
-#   (repair-plan.json -> tsk add, unsandboxed, in its postrun). The queue
-#   read here runs outside the sandbox: an empty queue exits as "nothing to
-#   do" before the model loads, so a quiet day costs no 111 GB model load.
-# - Writes: the work dir is the HA repo with a readwrite workdir, so the
-#   agent can fix and commit. The guards: the review gate on the board (the
-#   agent never sets done), the prompt's fix whitelist, and the network
-#   allow-list (HA plus the model ports). The base profile keeps ssh
-#   denied, so a commit stays local; deploy and push stay the user's path.
-# - The monitor's files are denied (deny wins over the workdir access): the
-#   worker cannot rewrite the monitor's notes or forge a filing.
-# - ~/.tsk stays allowed, unlike the two watcher jobs: the worker moves
-#   tasks on the board. It is the only repair path to the board.
-# - The draft sits in the repo like the other jobs' drafts: a hole punched
-#   with allow_file cannot be created under a denied dir, and the repo is
-#   where the workdir write works.
+# Unlike ha-monitor, this job reads the tsk queue before loading a model and
+# allows repo writes. The review gate, fix whitelist, and network allow-list
+# constrain changes. Monitor files stay denied, and the base profile keeps ssh
+# denied so commits remain local.
 
 set -uo pipefail
 
@@ -49,8 +33,7 @@ draft="$work/repair-report-draft.md"
 token="$work/.ha_token"
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
 log="$HOME/Library/Logs/ha-repair.log"
-# The splash-fn model, pinned to the version ha-monitor uses: the repair
-# run follows the monitor clock and reuses a pool that may still be warm.
+# Pin the same model as ha-monitor to reuse a warm pool.
 model="splash/unsloth/Qwen3-8-Flash-Next-GGUF:UD-Q4_K_XL"
 timeout_min=60
 stale_days=2
@@ -58,10 +41,8 @@ quiet_answer="No tasks."
 quiet_norm="Notasks."
 
 job_preflight() {
-  # The queue gate. The board read costs nothing; the model load does not.
-  # A failing `tsk list` skips with the tsk error: the board is this job's
-  # trigger, so a store problem must name itself. A missing secret skips
-  # with attention, like the watcher jobs.
+  # Check the board before loading a model. Board errors and missing secrets
+  # skip with a reason.
   if [ -z "$ha_host" ] || [ ! -r "$token" ]; then
     echo "no HA address at ~/.config/ha/host or no token at $token. The worker verifies findings over the HA API: fix the secret first" >"$state/skipped"
     exit 0
@@ -78,9 +59,8 @@ job_preflight() {
   fi
 }
 
-# Supervised `nono run` enforces the domain allow-list. The workdir is the
-# repo, readwrite: fix and commit are the job. The three monitor files are
-# denied inside it: they are the monitor's memory and its board route.
+# nono run enforces the network allow-list. The repo is readwrite for fixes
+# and commits; monitor notes, drafts, and plans stay denied.
 job_profile() {
   jq \
     --arg name "omp-job-ha-repair" \

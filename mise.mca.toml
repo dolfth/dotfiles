@@ -1,4 +1,4 @@
-# The mca laptop. Selected by env = ["mca"].
+# mca laptop; select with env = ["mca"].
 
 [vars]
 host = "mca"
@@ -9,9 +9,8 @@ icon = "\U000F0322"     # nf-md-laptop
 HOST = "mca"
 KIND = "laptop"
 
-# The same guard as on gza (T51): the bootstrap hard-fails while
-# fdesetup status is not On. Enable FileVault in System Settings >
-# Privacy & Security first, and keep the recovery key in the password
-# manager, never in the repo.
+# Fail bootstrap unless FileVault is On. Enable it in System Settings >
+# Privacy & Security and keep the recovery key in the password manager, never
+# in the repo.
 [bootstrap.settings.macos.expect]
 filevault = true

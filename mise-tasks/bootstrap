@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Self-heal for the LaunchAgents. It runs after macos-launchd-agents
-# rewrites the plists. bootstrap loads every job that is not loaded, and
-# kickstart starts every loaded job that does not run. A healthy agent sees
-# no action, and a running server is never killed. Off macOS, and wherever
-# the agents are not declared, this task makes no changes.
+# Heal declared LaunchAgents after macos-launchd-agents rewrites plists.
+# Load missing jobs and kickstart loaded jobs that are not running. Healthy
+# agents and running servers are left alone. This task is a no-op off macOS
+# or when no agents are declared.
 
 set -uo pipefail   # No -e. One failing agent must not stop the rest.
 
 gui="gui/$(id -u)"
-# A job whose binary is missing can never reach the running state, and
-# launchctl waits on its state changes. Give each call a 15 second limit, so
-# one broken agent cannot stop the bootstrap. Without `timeout` the call
-# waits for ever.
+# Missing binaries can leave launchctl waiting. Bound each call to 15 seconds
+# so one broken agent cannot stall bootstrap.
 if command -v timeout >/dev/null 2>&1; then
   lc() { timeout 15 launchctl "$@"; }
 else
@@ -28,9 +25,8 @@ for agent in dev.mise.llama-swap dev.mise.audit \
   if [ ! -f "$plist" ]; then
     continue   # Not declared on this machine. The gza module declares these.
   fi
-  # A scheduled agent must always be loaded, because launchd fires the
-  # calendar time only for a loaded job. Never kickstart it: a start outside
-  # the schedule writes a false log line.
+# Load scheduled agents without kickstarting them. launchd fires calendar
+# times only for loaded jobs, and an early start writes a false log line.
   sched_xml="$(plutil -extract StartCalendarInterval xml1 -o - "$plist" 2>/dev/null || true)"
   case "$sched_xml" in
     *'<dict>'*)
@@ -39,8 +35,7 @@ for agent in dev.mise.llama-swap dev.mise.audit \
       continue
       ;;
   esac
-  # No RunAtLoad means it runs on demand by design. Self-healing brings back
-  # what the operator stopped.
+# Agents without RunAtLoad run on demand; leave them to their own task.
   run_at_load="$(plutil -extract RunAtLoad raw "$plist" 2>/dev/null || true)"
   if [ "$run_at_load" != true ]; then
     echo "  ${agent}: on demand. Left alone, its own task starts it"
@@ -50,11 +45,9 @@ for agent in dev.mise.llama-swap dev.mise.audit \
   lc kickstart "$gui/$agent" 2>/dev/null || echo "  ${agent}: kickstart failed or timed out (missing binary? check the packages phase warnings above)" >&2
 done
 
-# The llama-swap API key sits outside the repo. A bootstrap that carries the
-# secret in its environment (the wrapper form, mise.gza.toml) seeds the file
-# from it, so the file matches the config.yaml the same run rendered. Without
-# a value in the environment a fresh gza gets a generated key: the next
-# bootstrap, supplied from the file, renders that key everywhere.
+# Seed the llama-swap key outside the repo. Use LLAMA_SWAP_KEY when provided;
+# otherwise generate one on a fresh gza. Later bootstraps read the seeded file
+# so every render uses the same key.
 if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   if [ ! -s "${HOME}/.config/llama-swap/api_key" ]; then
     mkdir -p "${HOME}/.config/llama-swap"
@@ -67,15 +60,13 @@ if [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   fi
 fi
 
-# Report without changing anything. If another process still holds the port,
-# leave the port to that process. An interactive `splash serve` in a
-# terminal, for example, blocks the preload on 9292. KeepAlive starts the
-# agent when that process exits.
+# Report port ownership without stopping another process. KeepAlive starts
+# the agent after an interactive splash serve releases port 9292.
 port=9292
 pid=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)
 if [ -n "$pid" ] && [ -f "${HOME}/Library/LaunchAgents/dev.mise.llama-swap.plist" ]; then
   owner=$(ps -o comm= -p "$pid" 2>/dev/null || echo "?")
-  # `launchctl print` renders a line "pid = N", so the number is field 3.
+  # launchctl print renders pid = N; the pid is field 3.
   jobpid=$(launchctl print "$gui/dev.mise.llama-swap" 2>/dev/null | awk '$1 == "pid" {print $3; exit}')
   if [ -n "${jobpid:-}" ] && [ "$pid" = "$jobpid" ]; then
     echo "  llama-swap: agent owns port ${port}"

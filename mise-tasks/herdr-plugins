@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# The herdr plugins the keybindings depend on. A re-run replaces the
-# checkout, and that is fine. herdr-tab-rename names each tab after the
-# directory of the focused pane. `tsk setup herdr` generates and links the
-# herdr-tsk bundle. herdr/config.toml already binds the keys, so setup
-# rewrites nothing and the deployed config stays identical to the repo,
-# `dot diff` empty.
-# `tsk setup agents --yes` installs the tsk-cli skill for the agents it
-# detects.
+# Install the plugins used by herdr keybindings. Re-running replaces the
+# checkout. herdr-tab-rename names tabs after the focused pane's directory;
+# tsk setup herdr generates and links herdr-tsk. The existing bindings stay
+# unchanged, and tsk setup agents --yes installs detected agent skills.
 set -uo pipefail   # No -e. One failed plugin must not stop the bootstrap.
 
 if ! command -v herdr >/dev/null 2>&1; then
@@ -17,9 +13,8 @@ fi
 echo "==> Installing herdr plugins"
 herdr plugin install lmilojevicc/herdr-tab-rename --yes || echo "  herdr-tab-rename: install failed"
 
-# Skipped where tsk is not installed. The bindings in the deployed config
-# stay inert until the plugin registers. The agent skill needs no plugin but
-# uses the same guard. Every host here that runs an agent also runs herdr.
+# Skip tsk registration and agent skills where tsk is absent. Deployed tsk
+# bindings stay inert until the plugin registers.
 if command -v tsk >/dev/null 2>&1; then
   tsk setup herdr || echo "  tsk: herdr setup failed"
   tsk setup agents --yes || echo "  tsk: agent skill install failed"
@@ -27,7 +22,6 @@ else
   echo "  tsk not installed, skipping herdr-tsk registration and agent skill"
 fi
 
-# Pick up the registrations and keybindings in the running server. When no
-# server is up, the next start reads them anyway.
+# Reload a running herdr server; otherwise the next start reads the registrations.
 herdr server reload-config >/dev/null 2>&1 \
   || echo "  herdr server reload-config failed (no server running?)"

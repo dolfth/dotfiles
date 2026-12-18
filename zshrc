@@ -1,17 +1,14 @@
 # Managed by mise. macOS only.
 #
-# zsh is macOS's login shell and stays that way. Plenty of software runs
-# `$SHELL -c '<posix syntax>'`, and fish is not POSIX. Hand off to fish for
-# interactive use only, as the fish docs recommend. PATH and $EDITOR live in
-# zshenv, the one file `zsh -c` reads.
+# Keep zsh as the login shell for POSIX `$SHELL -c` commands; fish is not
+# POSIX. Hand off to fish only for interactive use. PATH and EDITOR live in
+# zshenv because `zsh -c` does not read zshrc.
 
-# Three guards, all needed:
-#   parent != fish            `zsh` typed inside fish must stay zsh. ps
-#                             prints comm as a path, so compare the
-#                             basename (:t) against *fish.
-#   no ZSH_EXECUTION_STRING   `zsh -c` sets this. Hijacking it breaks
-#                             every tool that shells out with POSIX syntax.
-#   login flag propagated     so fish sources its login config too.
+# Keep these guards:
+#   parent != fish            Keep zsh when typed inside fish. Compare the
+#                             basename of ps comm output against *fish.
+#   no ZSH_EXECUTION_STRING   Preserve `zsh -c` for POSIX subprocesses.
+#   login flag propagated     Let fish source its login config too.
 if [[ -n "$(command -v fish)" \
    && "${$(/bin/ps -o comm= -p $PPID):t}" != *fish \
    && -z "$ZSH_EXECUTION_STRING" ]]; then

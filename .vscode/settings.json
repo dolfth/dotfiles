@@ -1,6 +1,6 @@
 {
-  // Tombi formats differently from `mise fmt`, and the config gate checks
-  // with `mise fmt --check`. Format mise files with "Mise: Run mise fmt".
+  // Use "Mise: Run mise fmt" for mise files. Tombi formats differently, and
+  // the config gate checks with `mise fmt --check`.
   "[toml]": {
     "editor.formatOnSave": false
   }

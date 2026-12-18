@@ -9,8 +9,7 @@ gitdir=$(git rev-parse --git-dir)
 marker="$gitdir/mise-check-pass"
 zero=0000000000000000000000000000000000000000
 
-# stdin lines: <local ref> <local sha> <remote ref> <remote sha>.
-# The underscored fields are read for position, the format is fixed.
+# Read the fixed-position stdin fields: local ref and sha, then remote ref and sha.
 while read -r local_ref local_sha _remote_ref _remote_sha; do
   [ "$local_sha" = "$zero" ] && continue   # A deletion pushes no new tree.
   tree=$(git rev-parse "$local_sha^{tree}")
@@ -19,7 +18,7 @@ while read -r local_ref local_sha _remote_ref _remote_sha; do
   fi
   echo "pre-push: ${local_ref##refs/heads/} carries an unchecked tree, run mise run check" >&2
   if mise run check; then
-    # Trailing true. tail of a missing marker must not fail the group.
+    # Keep the trailing true so a missing marker does not fail the group.
     { printf '%s\n' "$tree"; tail -n 9 "$marker" 2>/dev/null; true; } >"$marker.tmp" && mv "$marker.tmp" "$marker"
   else
     echo "pre-push: refusing to push the unchecked tree $tree (use --no-verify to override)" >&2

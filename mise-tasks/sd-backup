@@ -1,37 +1,23 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Mini backup of important documents to an SD card.
-# Agent: dev.mise.sd-backup. Its declaration is a
-# [bootstrap.macos.launchd.agents] entry in mise.toml with
-# start_on_mount = true (mise 2026.12.8, jdx/mise#16666).
-#
-# launchd starts this job on every filesystem mount and at login. That
-# trigger is coarse. The guard below is the filter. With the card away,
-# the job exits at once. It logs nothing and notifies nothing. With the
-# card mounted, the job copies the source list to <card>/backup. It then
-# sends one macOS notification with the result. On full success, the job
-# ejects the card. On any failure, the card stays mounted for you. The
-# job never deletes files on the card.
+# Back up documents to an SD card through dev.mise.sd-backup. launchd runs on
+# mount and login; the guard exits silently when the card is absent.
 #
 # Configuration:
-# - sd-backup.local.list at the repo root: one path per line, relative
-#   to $HOME. The file is gitignored: document names stay off GitHub.
-#   rsync -R mirrors the $HOME tree on the card. The job ignores blank
-#   lines and lines that start with #.
-# - The volume name is `volume` below. SD_BACKUP_VOLUME overrides it.
-# - Test seam: SD_BACKUP_LIST and SD_BACKUP_DEST replace the list and
-#   the destination. They also skip the mount check. A destination under
-#   /Volumes still ejects, so a disk image can test that path.
+# - sd-backup.local.list contains $HOME-relative paths, one per line, and is
+#   gitignored to keep document names private. Blank lines and # lines are ignored.
+# - SD_BACKUP_VOLUME overrides the default volume name.
+# - SD_BACKUP_LIST and SD_BACKUP_DEST override the list and destination for tests
+#   and skip the mount check. Destinations under /Volumes can still be ejected.
 #
 # Limits:
-# - The card is FAT32. One file larger than 4 GiB does not fit. The
-#   card cannot hold symlinks.
-# - Sources inside Documents, Desktop, or Downloads need Full Disk
-#   Access for /bin/bash. Without it the copy fails with EPERM, and the
-#   failure notification says so.
-# - Notifications come from osascript. Allow osascript banners in
-#   System Settings, Notifications.
+# - FAT32 cannot hold files over 4 GiB or symlinks.
+# - Documents, Desktop, and Downloads require Full Disk Access for /bin/bash.
+# - Allow osascript notifications in System Settings > Notifications.
+#
+# rsync -R mirrors the selected tree to <card>/backup. A successful run notifies
+# once and ejects the card. Failures leave it mounted. Never delete card files.
 
 set -uo pipefail   # No -e. One bad source must not stop the rest.
 
@@ -82,9 +68,7 @@ if [ -n "${SD_BACKUP_DEST:-}" ]; then
 else
   mp="/Volumes/$volume"
   [ -d "$mp" ] || exit 0   # card away: silent exit
-  # Accept only a removable or ejectable volume. A plain directory with
-  # the volume name must never receive the copy. diskutil info has no
-  # -json flag on this macOS, so plutil reads the plist.
+  # Accept only removable or ejectable volumes; diskutil info -plist reads the flags.
   plist="$(mktemp)"
   if ! diskutil info -plist "$mp" >"$plist" 2>/dev/null; then
     rm -f "$plist"
@@ -106,8 +90,7 @@ else
   dest="$mp/backup"
 fi
 
-# One run at a time. launchd never starts a second instance of a running
-# job. The lock covers a manual run next to the agent run.
+# flock also excludes manual runs alongside the agent.
 if command -v flock >/dev/null 2>&1; then
   mkdir -p "$HOME/.local/state/sd-backup"
   exec 9>"$HOME/.local/state/sd-backup/lock"
@@ -144,10 +127,8 @@ while IFS= read -r src || [ -n "$src" ]; do
     missing="$missing $src"
     continue
   fi
-  # Do not use -a. FAT stores no ownership and no permissions. With -p,
-  # every next run would copy all files again and make macOS write ._
-  # files to the card. -rltDR is -a without those parts. openrsync at
-  # /usr/bin accepts it too.
+  # Use -rltDR instead of -a: FAT32 has no ownership or permissions, and -p
+  # would recopy files and create ._ files.
   out="$("$rsync_bin" -rltDRi -- "$src" "$dest/" 2>&1)"
   rc=$?
   if [ $rc -ne 0 ]; then
@@ -160,8 +141,7 @@ while IFS= read -r src || [ -n "$src" ]; do
     failed=$((failed + 1))
     continue
   fi
-  # LC_ALL=C: a file name can hold raw bytes. sed in a UTF-8 locale
-  # fails on them.
+  # Use LC_ALL=C so filenames with raw bytes do not break sed.
   n="$(printf '%s\n' "$out" | LC_ALL=C sed '/^[[:space:]]*$/d' | wc -l | tr -d ' ')"
   copied=$((copied + n))
 done <"$list"
@@ -171,8 +151,7 @@ if [ "$sources" -eq 0 ]; then
   notify fail "the source list is empty, so the backup did nothing. Add paths to $list"
   exit 1
 fi
-# A missing source means the backup is incomplete. Treat it as a
-# failure. The card stays mounted.
+# Missing sources make the backup incomplete; leave the card mounted.
 if [ -n "$missing" ]; then
   note "missing source(s):$missing"
   failed=$((failed + 1))
