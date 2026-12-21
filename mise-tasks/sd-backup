@@ -16,8 +16,10 @@
 # - Documents, Desktop, and Downloads require Full Disk Access for /bin/bash.
 # - Allow osascript notifications in System Settings > Notifications.
 #
-# rsync -R mirrors the selected tree to <card>/backup. A successful run notifies
-# once and ejects the card. Failures leave it mounted. Never delete card files.
+# rsync -R copies the selected tree to <card>/backup without deleting destination
+# files. Backups are additive; a deleted source file remains on the card. A
+# successful run notifies once and ejects the card. Failures leave it mounted.
+# Never delete card files.
 
 set -uo pipefail   # No -e. One bad source must not stop the rest.
 
@@ -48,9 +50,7 @@ APPLESCRIPT
   note "notify $1: $2"
 }
 
-eject_card() { # Run only after full success. Only a path under /Volumes
-               # can eject. A test destination under /tmp has nothing to
-               # eject.
+eject_card() { # Run after backup success. Test destinations do not eject.
   case "$mp" in
     /Volumes/*) ;;
     *) return 0 ;;
@@ -59,7 +59,9 @@ eject_card() { # Run only after full success. Only a path under /Volumes
     note "ejected $volume"
   else
     notify fail "backup of $volume succeeded, but the eject failed. Eject by hand before pulling the card"
+    return 1
   fi
+  return 0
 }
 
 if [ -n "${SD_BACKUP_DEST:-}" ]; then
@@ -90,12 +92,31 @@ else
   dest="$mp/backup"
 fi
 
-# flock also excludes manual runs alongside the agent.
-if command -v flock >/dev/null 2>&1; then
-  mkdir -p "$HOME/.local/state/sd-backup"
-  exec 9>"$HOME/.local/state/sd-backup/lock"
-  flock -n 9 || exit 0
+# Use an atomic PID symlink because launchd's Bash 3.2 has no flock.
+lock_file="$HOME/.local/state/sd-backup/lock.pid"
+mkdir -p "$HOME/.local/state/sd-backup" || exit 1
+if ! ln -s "$$" "$lock_file" 2>/dev/null; then
+  if [ ! -e "$lock_file" ] && [ ! -L "$lock_file" ]; then
+    echo "sd-backup: cannot create lock $lock_file" >&2
+    exit 1
+  fi
+  lock_pid=$(readlink "$lock_file" 2>/dev/null || true)
+  case "$lock_pid" in
+    ''|*[!0-9]*) lock_pid="" ;;
+  esac
+  if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
+    exit 0
+  fi
+  [ "$(readlink "$lock_file" 2>/dev/null || true)" = "$lock_pid" ] || exit 0
+  rm -f "$lock_file" || exit 1
+  ln -s "$$" "$lock_file" 2>/dev/null || exit 0
 fi
+cleanup_lock() {
+  if [ "$(readlink "$lock_file" 2>/dev/null || true)" = "$$" ]; then
+    rm -f "$lock_file" 2>/dev/null || true
+  fi
+}
+trap cleanup_lock EXIT
 
 if [ ! -r "$list" ]; then
   note "source list unreadable: $list"
@@ -129,7 +150,7 @@ while IFS= read -r src || [ -n "$src" ]; do
   fi
   # Use -rltDR instead of -a: FAT32 has no ownership or permissions, and -p
   # would recopy files and create ._ files.
-  out="$("$rsync_bin" -rltDRi -- "$src" "$dest/" 2>&1)"
+  out="$("$rsync_bin" --timeout=60 -rltDRi -- "$src" "$dest/" 2>&1)"
   rc=$?
   if [ $rc -ne 0 ]; then
     case "$out" in
@@ -159,12 +180,12 @@ fi
 if [ "$failed" -gt 0 ]; then
   note "copied $copied item(s) to $volume, $failed failed"
   notify fail "copied $copied item(s), but $failed of $sources source(s) failed${missing:+ (missing:$missing)}. The card stays mounted; the log holds the lines"
-  exit 0
+  exit 1
 fi
 note "copied $copied item(s) to $volume"
 if [ "$copied" -gt 0 ]; then
-  notify ok "backed up $copied item(s) to $volume, card ejected"
+  notify ok "backed up $copied item(s) to $volume; ejecting card"
 else
-  notify ok "$volume already current, card ejected"
+  notify ok "$volume already current; ejecting card"
 fi
 eject_card

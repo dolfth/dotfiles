@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Run user-level settings without sudo. The system part needs a TTY; unattended
-# bootstraps skip it instead of waiting for a password.
+# Run user-level settings without sudo. The system part needs a TTY; an
+# unattended run exits nonzero instead of claiming full convergence.
 
 set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defaults, killall).
 
@@ -134,12 +134,12 @@ fi
 ##### Sudo part (needs a TTY) #################################################
 
 if [ ! -t 0 ]; then
-  echo "==> Skipping system settings. No TTY. Run 'mise run system-check' in a terminal"
-  exit 0
+  echo "==> System settings not applied: no TTY. Run 'mise run system-check' in a terminal" >&2
+  exit 1
 fi
 
 echo "==> System settings (sudo required)"
-sudo -v || { echo "No sudo. Skipping."; exit 0; }
+sudo -v || { echo "System settings not applied: sudo failed" >&2; exit 1; }
 set -eo pipefail   # After sudo succeeds: stop on real failures.
 
 ##### Firewall ################################################################

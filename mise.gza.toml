@@ -73,7 +73,8 @@ stderr_path = "{{ env.HOME }}/Library/Logs/llama-swap.log"
 kickstart = true
 # Reload after requests finish. An idle /api/events snapshot has no requests key because Go
 # omits the empty array.
-restart_when = { run = 's=$(curl -sN -m 5 -H "Authorization: Bearer $(cat "$HOME/.config/llama-swap/api_key")" http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
+# curl reads the header from stdin; the key never appears in its argv.
+restart_when = { run = 's=$( { printf "Authorization: Bearer "; tr -d "[:space:]" < "$HOME/.config/llama-swap/api_key"; printf "\n"; } | curl -sN -m 5 -H @- http://127.0.0.1:9292/api/events); printf %s "$s" | grep -q snapshot && ! printf %s "$s" | grep -q requests', timeout = "30m", on_timeout = "skip" }
 
 # Model servers are loopback children, not LaunchAgents. Only port 9292 faces the tailnet
 # and requires the API key.

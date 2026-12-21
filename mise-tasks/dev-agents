@@ -268,8 +268,8 @@ check() {
 install_stack() {
   # A bootstrap run with no person present cannot answer a password prompt.
   if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
-    echo "==> dev-agents: the /usr/local install needs sudo and no TTY is attached. Run 'mise run dev-agents' from a terminal."
-    return 0
+    echo "==> dev-agents: install not applied. Run 'mise run dev-agents' from a terminal with sudo access." >&2
+    return 1
   fi
 
   brew_prefix="$(brew --prefix)"

@@ -8,14 +8,19 @@
 #   4. Audit: dev.mise.audit is loaded and audit.log is less than 8 days old.
 #   5. Agent jobs: on gza, run and report agents are loaded and recent.
 #   6. Auth: on gza, auth.yaml contains the seeded key's SHA-256, one key,
-#      mode 600, and no competing top-level apiKeys setting.
+#      mode 600, and no apiKeys hook or setting.
 #   7. Launchd: loaded dev.mise.* agents have config declarations; apply does
 #      not remove retired agents.
-# The omp sandbox blocks dotfile targets, so part 3 skips there. Root runs
-# cannot inspect the user's HOME or gui domain; parts 3-5 report unverifiable
-# and do not assert. Run from a normal shell for a meaningful result.
+# Run from a normal, unsandboxed shell as the user with a host module selected.
+# Root, sandbox, and missing-HOST runs fail before checking because convergence
+# cannot be verified.
 
-set -uo pipefail   # No -e. Every part runs and reports, and the exit code adds up the failures at the end.
+set -uo pipefail   # No -e. The checks add up their failures at the end.
+# Fail early instead of reporting success with unreadable dotfile or launchd state.
+if [ "$(id -u)" -eq 0 ] || [ -n "${NONO_CAP_FILE:-}" ] || [ -z "${HOST:-}" ]; then
+  echo "check: run as the user outside the sandbox with a host module selected" >&2
+  exit 1
+fi
 
 # shellcheck source=mise-tasks/_path.sh
 . "$(dirname "$0")/_path.sh"
@@ -227,8 +232,8 @@ else
         rc=1; echo "   ❌ ${lsd_auth} holds ${lsd_n} key lines, this repo renders one" >&2
       elif [ "$lsd_mode" != "600" ]; then
         rc=1; echo "   ❌ ${lsd_auth} mode is ${lsd_mode}, the rendered mode is 600" >&2
-      elif [ -f "$lsd_cfg" ] && grep -qE '^apiKeys:' "$lsd_cfg"; then
-        rc=1; echo "   ❌ ${lsd_cfg} sets top-level apiKeys next to the auth chain. The two cannot both be set: sudo mise bootstrap files apply" >&2
+      elif [ -f "$lsd_cfg" ] && grep -qE '^[[:space:]]*(-[[:space:]]+)?use:[[:space:]]*apiKeys[[:space:]]*$|^[[:space:]]*apiKeys[[:space:]]*:' "$lsd_cfg"; then
+        rc=1; echo "   ❌ ${lsd_cfg} configures the plaintext apiKeys hook. Remove it: sudo mise bootstrap files apply" >&2
       else
         echo "   ✅ auth file holds the seeded key as sha256:${lsd_got:0:12}…, one key, mode ${lsd_mode}"
       fi

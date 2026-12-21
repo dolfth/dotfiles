@@ -14,19 +14,13 @@ logTimeFormat: rfc3339
 # A boolean fails config parsing and prevents startup.
 logToStdout: upstream
 
-# Auth hooks run in order. authFile carries keys and grants; apiKeys is a
-# fallback if the auth file breaks. Never put use: allow after a key hook:
-# a wrong key would receive full access.
+# AuthFile carries keys and grants and reloads on change. Do not add another
+# key hook: a fallback could accept a key after authFile rejects it.
 auth:
   - use: authFile
     settings:
-      # Use an absolute path. The file reloads on change, so key edits need no restart.
+      # Use an absolute path.
       path: /Users/dolf/.config/llama-swap/auth.yaml
-  - use: apiKeys
-    settings:
-      keys:
-        - '{{ secret(name="llama_swap_key") }}'
-
 models:
   # Client request IDs match splash model names so picker, --model, and v1/models agree.
 
