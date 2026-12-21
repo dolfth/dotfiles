@@ -2,10 +2,16 @@
 # the next bootstrap; edit this source. The catalog is gza-only and baseUrl
 # comes from vars.omp_base.
 #
-# One provider and endpoint: llama-swap on gza:9292 serves one model at a time.
-# Switching models unloads the current engine before the request. The first
-# request pays the load. apiKey comes from secret(name="llama_swap_key") at
-# render time, not from an environment variable.
+# Normal path: llama-swap on gza:9292 serves one model at a time. Switching
+# models unloads the current engine before the request. The first request pays
+# the load. apiKey comes from secret(name="llama_swap_key") at render time, not
+# from an environment variable.
+#
+# Backup path: splash-backup talks to the Flash-Next engine on :8100 directly,
+# past the door. It answers while the door is down (2026-12-21: a llama-swap
+# auto-upgrade broke auth and killed it mid-session) and while the Splash app
+# serves the same model. Port 8100 also hosts the door's own Flash-Next child,
+# so both paths reach one engine. It is the last retry-chain entry.
 ---
 providers:
   splash:
@@ -23,11 +29,12 @@ providers:
         cacheWrite: 0
         input: 0
         output: 0
-      id: unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL
+      id: unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL
       input:
       - text
+      - image
       maxTokens: 32768
-      name: Qwen4 35B A3B (Splash)
+      name: Muse Glimmer 1.5 30B (Splash)
       reasoning: true
     - contextWindow: 262144
       cost:
@@ -67,4 +74,26 @@ providers:
       - image
       maxTokens: 32768
       name: Mistral 5 Nano MLX (oMLX)
+      reasoning: true
+  splash-backup:
+    auth: none
+    api: openai-completions
+    baseUrl: http://{{ vars.omp_base }}:8100/v1
+    compat:
+      streamFirstEventTimeoutMs: 0
+      streamIdleTimeoutMs: 600000
+      thinkingFormat: qwen-chat-template
+    models:
+    - contextWindow: 262144
+      cost:
+        cacheRead: 0
+        cacheWrite: 0
+        input: 0
+        output: 0
+      id: unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+      input:
+      - text
+      - image
+      maxTokens: 32768
+      name: Qwen3.8 Flash-Next (direct backup)
       reasoning: true

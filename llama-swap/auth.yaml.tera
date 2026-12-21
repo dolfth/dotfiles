@@ -13,13 +13,17 @@
 # key. Grants only add; a key cannot lose roles.
 
 roles:
-  - name: pool-root
+  - name: pool-full
     grants:
-      # Full access: inference, model endpoints, /upstream, and the web UI
-      # with /api/* (operator). This is the pool's only key with full access.
-      - root
+      # Full access (llama-swap v285 removed the root grant; it named these
+      # parts). This is the pool's only key with full access.
+      - inference
+      - operator
+      - upstream
+      - model: "**"
+      - allowHeaderFlag: "*"
 
 keys:
   - name: pool
     key: sha256:{{ secret(name="llama_swap_key") | hash(algorithm="sha256") }}
-    roles: [pool-root]
+    roles: [pool-full]

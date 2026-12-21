@@ -50,4 +50,6 @@ retry:
   fallbackChains:
     default:
       - splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
-      - splash/unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL
+      - splash/unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL
+      # Direct-to-engine path; carries sessions while llama-swap is down.
+      - splash-backup/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL

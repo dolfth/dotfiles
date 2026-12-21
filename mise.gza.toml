@@ -27,7 +27,11 @@ KIND = "desktop"
 [bootstrap.packages]
 # Use full user/tap/name for tapped formulae; a bare name can 404 against the official index.
 "brew:incoai/tap/splash" = "latest"
-"brew:mostlygeek/llama-swap/llama-swap" = "latest"
+# Pin the door. "latest" auto-upgraded llama-swap on 2026-12-21; the new
+# release removed the root auth grant and crash-looped the door mid-session.
+# Upgrade with `mise upgrade llama-swap`, then re-read the auth docs before
+# the next bootstrap.
+"brew:mostlygeek/llama-swap/llama-swap" = "285"
 # oMLX serves MLX pool models. Custom kernels require full Xcode, as does the splash source build.
 "brew:jundot/omlx/omlx" = "latest"
 "brew:herdr" = "latest"
