@@ -1,30 +1,27 @@
 # Managed by mise.
 
-# Add the brew prefix to PATH directly. `brew shellenv` is unavailable on a
-# fresh machine, and an absent prefix adds nothing.
+# brew shellenv is unavailable on a fresh machine.
+# Add the first existing brew bin directory to PATH.
 for p in /opt/homebrew /usr/local
     if test -d $p/bin
         set -gx PATH $p/bin $PATH
         break
     end
 end
-# Append ~/.local/bin to PATH. mise installs there from its release installer;
-# keep this after the existing PATH entries, matching zsh and login order.
+# Append ~/.local/bin after existing PATH entries.
 if test -d $HOME/.local/bin
     set -gx PATH $PATH $HOME/.local/bin
 end
 
-# Set the Secure Enclave provider for ssh. zshenv exports the same variable;
-# fish shells need it to sign with sk keys (~/.ssh/id_ecdsa_sk).
+# Set the Secure Enclave provider for SSH signing.
 set -gx SSH_SK_PROVIDER /usr/lib/ssh-keychain.dylib
 
-# mise appends its activation block to the live copy of this file. Keep the
-# static PATH lines above that block.
+# Keep static PATH lines above mise's activation block.
 
 if status is-interactive
     alias ll "ls -alh"
 
-    # fish rejects `..` as a function name; expand it to `cd ..` instead.
+    # Expand `..` because fish rejects it as a function name.
     abbr .. "cd .."
 
     if type -q starship

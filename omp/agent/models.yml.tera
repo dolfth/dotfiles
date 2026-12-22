@@ -1,17 +1,11 @@
-# Model catalog rendered by bootstrap. UI changes are local and are reset on
-# the next bootstrap; edit this source. The catalog is gza-only and baseUrl
-# comes from vars.omp_base.
+# Rendered to ~/.omp/agent/models.yml by bootstrap.
+# Edit this source; UI changes are reset.
+# baseUrl comes from vars.omp_base.
 #
-# Normal path: llama-swap on gza:9292 serves one model at a time. Switching
-# models unloads the current engine before the request. The first request pays
-# the load. apiKey comes from secret(name="llama_swap_key") at render time, not
-# from an environment variable.
+# Normal path: llama-swap on port 9292 serves one model at a time.
+# apiKey is rendered from llama_swap_key, not an environment variable.
 #
-# Backup path: splash-backup talks to the Flash-Next engine on :8100 directly,
-# past the door. It answers while the door is down (2026-12-21: a llama-swap
-# auto-upgrade broke auth and killed it mid-session) and while the Splash app
-# serves the same model. Port 8100 also hosts the door's own Flash-Next child,
-# so both paths reach one engine. It is the last retry-chain entry.
+# Backup path: splash-backup uses port 8100 directly when the door is down.
 ---
 providers:
   splash:

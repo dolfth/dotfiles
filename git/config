@@ -1,9 +1,8 @@
 # Managed by mise.
 #
-# Use the Secure Enclave handle ~/.ssh/id_ecdsa_sk for signing. It is a key
-# reference, not a secret. SSH_SK_PROVIDER is set in zshenv and config.fish;
-# launchd plists set it too. Sandboxed omp entries use ~/.config/git/sign.pub
-# and the ssh-agent instead. Verify with allowed_signers from vars.ssh_keys.
+# Git signs commits and tags with ~/.ssh/id_ecdsa_sk.
+# The handle is not a secret. SSH_SK_PROVIDER is set in shell and launchd files.
+# Sandboxed omp uses ~/.config/git/sign.pub and ssh-agent.
 [user]
 name = Dolf ter Hofsté
 email = 12677636+dolfth@users.noreply.github.com

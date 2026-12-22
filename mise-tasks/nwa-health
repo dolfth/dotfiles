@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Check nwa health from reports it pushes through syncthing. nwa writes one
-# daily report around 06:13 into the send-only share ~/code/nwa-health; this
-# job reads the synced copy and runs no ssh.
+# Check nwa health from reports synced through syncthing.
+# This job reads the synced copy and runs no SSH.
 #
 #   mise run nwa-health            read report and write findings
-#   mise run nwa-health report     ntfy report (dev.mise.nwa-health-report)
+#   mise run nwa-health report     ntfy report
 #   mise run nwa-health profile    print the generated profile
 #
-# The harness is mise-tasks/_agent-job.sh. nono run blocks ssh and all network
-# except the loopback model host. The flake repo and synced report dir are
-# read-only; notes and draft are writable and gitignored.
-#
-# The preflight checks Tailscale and port 22. If both fail, skip without loading
-# a model. A missing or stale report is a finding, not a skip.
+# Harness: mise-tasks/_agent-job.sh. The flake repo and synced report are read-only.
+# Preflight checks Tailscale and port 22. Missing or stale reports are findings.
 
 set -uo pipefail
 

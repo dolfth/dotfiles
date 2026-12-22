@@ -1,19 +1,15 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Repair open Home Assistant tasks with omp. Verify findings through the
-# read-only HA API, fix and commit the repo, and hand tasks to review. The
-# report run sends through ntfy without a sandbox.
+# Repair open Home Assistant tasks with omp.
+# Verify findings through the read-only HA API and hand tasks to review.
 #
-#   mise run ha-repair            agent run (dev.mise.ha-repair)
-#   mise run ha-repair report     manual ntfy report; dev.mise.ha-report sends
-#                                 monitor and repair together
+#   mise run ha-repair            agent run
+#   mise run ha-repair report     manual report
 #   mise run ha-repair profile    print the generated profile
 #
-# Unlike ha-monitor, this job reads the tsk queue before loading a model and
-# allows repo writes. The review gate, fix whitelist, and network allow-list
-# constrain changes. Monitor files stay denied, and the base profile keeps ssh
-# denied so commits remain local.
+# This job reads the tsk queue and allows repo writes.
+# The review gate, fix whitelist, and network allow-list constrain changes.
 
 set -uo pipefail
 

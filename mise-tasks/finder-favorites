@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Make Finder Favorites match visible $HOME directories, sorted by name.
-# Finder stores them in an LSSharedFileList sfl4 archive, so use that API.
-# launchservicesd refreshes the sidebar without a restart. Safe resolution
-# flags avoid network mounts and prompts. Remove unresolved items, bound the
-# Swift call to 90 seconds, and warn without failing the bootstrap.
+# Match Finder Favorites to visible $HOME directories.
+# Use LSSharedFileList and bound the Swift call to 90 seconds.
+# Warn without failing the bootstrap.
 
 set -uo pipefail   # No -e. The swift block below reports failures and lets the run pass.
 

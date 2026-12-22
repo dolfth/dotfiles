@@ -1,40 +1,30 @@
 #!/bin/sh
-# Offline omp for sensitive work. dev-agents installs this as
-# /usr/local/bin/local-omp (root:wheel 755). Unlike omp-wrapper.sh, it uses
-# a generated offline profile, supervised execution, the local omp profile,
-# and private scratch space.
+# Offline omp installed as /usr/local/bin/local-omp by dev-agents.
+# Use a generated profile, supervised execution, and private state.
 #
-# Allow only the model host (vars.omp_base). Web tools, git push, and package
-# downloads stay blocked. The filter is per host, so local ports remain open on gza.
+# Allow only the model host. Block web tools, git push, and downloads.
 #
-# OMP_PROFILE=local moves omp state to ~/.omp/profiles/local, which the daily
-# profile blocks. This keeps sensitive data out of networked sessions and
-# prevents herdr from claiming the session. HERDR_AGENT labels it.
+# OMP_PROFILE=local keeps sensitive state out of networked sessions.
 export HERDR_AGENT=local-omp
 export OMP_PROFILE=local
 
-# Keep scratch and the capability manifest under the profile tree. Caches stay
-# shared; they hold runtime material, not documents.
+# Keep scratch and the capability manifest under the local profile.
 : "${XDG_CACHE_HOME:=$HOME/.cache}"
 TMPDIR="$HOME/.omp/profiles/local/tmp"
 mkdir -p "$TMPDIR"
 export TMPDIR
 
-# Share the Bun cache with the daily sandbox. Packages and model weights are
-# runtime material, and an offline run cannot download them again.
+# Share runtime caches with the daily sandbox.
 export BUN_INSTALL_CACHE_DIR="$HOME/.omp/cache/bun-install"
 
-# Silence brew analytics; the sandbox allow-list blocks its network message.
+# Disable brew analytics.
 export HOMEBREW_NO_ANALYTICS=1
 
-# The sandbox blocks ~/.config/fish, so pass tool paths in the environment.
-# Remove duplicates; nono warns about each entry.
+# Pass tool paths explicitly; remove duplicate entries.
 PATH="$(printf '%s' "$HOME/.local/bin:__BREW_PREFIX__/bin:__BREW_PREFIX__/sbin:$PATH" | awk -v RS=: -v ORS=: '!seen[$0]++' | sed 's/:$//')"
 export PATH
 
-# ~/.ssh is blocked, but git can still sign through the ssh-agent with the
-# public Secure Enclave key loaded by ssh-add. The allow-list blocks push;
-# signed local commits work.
+# SSH is blocked. Git signing uses ssh-agent; push remains blocked.
 if [ -r "$HOME/.config/git/sign.pub" ]; then
   GIT_CONFIG_COUNT=$(( ${GIT_CONFIG_COUNT:-0} + 1 ))
   export GIT_CONFIG_COUNT
@@ -45,8 +35,7 @@ if [ -r "$HOME/.config/git/known_hosts" ]; then
   export GIT_SSH_COMMAND="ssh -o UserKnownHostsFile=$HOME/.config/git/known_hosts"
 fi
 
-# Use supervised run for domain filtering. A profile allow-list under wrap is
-# unrestricted, and the lost herdr foreground label is acceptable here.
+# Use supervised run for domain filtering.
 exec __BREW_PREFIX__/bin/nono run --allow-cwd \
   --profile /usr/local/etc/nono/local-omp.json \
   -- /usr/local/bin/omp-unsandboxed "$@"

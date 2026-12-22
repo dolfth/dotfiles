@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Back up documents to an SD card through dev.mise.sd-backup. launchd runs on
-# mount and login; the guard exits silently when the card is absent.
+# Back up documents to an SD card through dev.mise.sd-backup.
+# launchd runs on mount and login; a missing card exits silently.
 #
 # Configuration:
 # - sd-backup.local.list contains $HOME-relative paths, one per line, and is

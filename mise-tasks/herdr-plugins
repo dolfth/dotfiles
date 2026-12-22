@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Install the plugins used by herdr keybindings. Re-running replaces the
-# checkout. herdr-tab-rename names tabs after the focused pane's directory;
-# tsk setup herdr generates and links herdr-tsk. The existing bindings stay
-# unchanged, and tsk setup agents --yes installs detected agent skills.
+# Install herdr plugins and tsk integrations.
+# Re-running replaces the plugin checkout.
+# Existing keybindings stay unchanged.
 set -uo pipefail   # No -e. One failed plugin must not stop the bootstrap.
 
 if ! command -v herdr >/dev/null 2>&1; then

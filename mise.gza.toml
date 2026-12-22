@@ -1,14 +1,14 @@
-# gza runs the local model servers and hosts omp. Select with env = ["gza"].
+# gza runs local model servers and hosts omp. Select with env = ["gza"].
 
 [vars]
 host = "gza"
 accent = "color_red"
 icon = "\U000F01C4"  # nf-md-desktop-mac
-# gza uses loopback for model servers; the base config uses the tailnet FQDN.
+# gza uses loopback for model servers.
 omp_base = "127.0.0.1"
-# Use a var, not [env], because launchd templates see only the OS environment.
+# Launchd templates need vars, not [env].
 WIRED_LIMIT_MB = "98048"
-# LaunchAgents use the daemon's root-owned release copy. The pull daemon updates it with --self-update.
+# LaunchAgents use the daemon's root-owned release copy.
 mise_bin = "/usr/local/libexec/mise-real/mise"
 
 [env]
@@ -16,39 +16,29 @@ HOST = "gza"
 KIND = "desktop"
 
 [tools]
-# Pin omp for dev-agents to copy under /usr/local. The release provides SHA256SUMS.txt
-# and the github backend verifies it. Use a raw asset named omp-release so the mise tool
-# directory cannot shadow the /usr/local/bin wrapper. The lockfile records URL and checksum;
-# mise upgrade bumps the pin.
+# Pin omp for dev-agents. Release checksums are verified.
+# Use a raw asset so the mise tool directory cannot shadow the wrapper.
 "github:can1357/oh-my-pi" = { version = "19.2.1", asset_pattern = "omp-darwin-arm64", format = "raw", bin = "omp-release", os = "macos" }
 
-# Install model servers and the agent stack. LaunchAgents run them instead of brew services,
-# which would start a second copy on the same port.
+# Install model servers and the agent stack with LaunchAgents, not brew services.
 [bootstrap.packages]
-# Use full user/tap/name for tapped formulae; a bare name can 404 against the official index.
+# Use full user/tap/name for tapped formulae.
 "brew:incoai/tap/splash" = "latest"
-# Pin the door. "latest" auto-upgraded llama-swap on 2026-12-21; the new
-# release removed the root auth grant and crash-looped the door mid-session.
-# Upgrade with `mise upgrade llama-swap`, then re-read the auth docs before
-# the next bootstrap.
+# Pin llama-swap. Re-read the auth docs before upgrading.
 "brew:mostlygeek/llama-swap/llama-swap" = "285"
-# oMLX serves MLX pool models. Custom kernels require full Xcode, as does the splash source build.
+# oMLX serves MLX pool models. Custom kernels require full Xcode.
 "brew:jundot/omlx/omlx" = "latest"
 "brew:herdr" = "latest"
 "brew:nono" = "latest"
 
-# The omlx tap lives in the engine repo. Set its URL so mise does not resolve homebrew-omlx and 404.
-# mise cannot install this formula because its DSL uses features outside mise's subset. Install once with:
+# Install the omlx tap once with brew; mise cannot install its DSL.
 #   brew tap jundot/omlx https://github.com/jundot/omlx &&
 #   brew install jundot/omlx/omlx
-# mise then sees the keg and leaves it alone.
 [bootstrap.brew.taps]
 "jundot/omlx" = "https://github.com/jundot/omlx.git"
 
-# Supply the key through LLAMA_SWAP_KEY or an attended --prompt-secrets run.
-# The key file is the single source; bootstrap seeds it and all supply paths read it.
-# The pull wrapper reads it as root. The root-only secrets file is a fresh-host fallback.
-# Missing values stop before mise writes.
+# Supply the key through LLAMA_SWAP_KEY or an attended secrets run.
+# The key file is the single source. Missing values stop before mise writes.
 [bootstrap.secrets.llama_swap_key]
 env = "LLAMA_SWAP_KEY"
 description = "llama-swap API key, the pool key (the file ~/.config/llama-swap/api_key on gza)"

@@ -1,22 +1,16 @@
-# Pool front-door key file. The authFile hook reloads it on change, so key
-# updates need no restart. Bootstrap renders this source to
-# ~/.config/llama-swap/auth.yaml (owner dolf, mode 600); edit the source.
+# Rendered to ~/.config/llama-swap/auth.yaml by bootstrap.
+# Edit this source; authFile reloads it on change.
 #
-# Store SHA-256 digests derived from bootstrap secret llama_swap_key. Clients
-# send the plain key from ~/.config/llama-swap/api_key; the door hashes it and
-# compares digests. The rendered file exposes key names, roles, and offline
-# guessing material, so every key must be a generated random value.
+# Store SHA-256 digests derived from llama_swap_key.
+# Key names and grants are visible; use generated random keys.
 #
-# The rendered file expands no ${env.*} or secret() values. Use plain:<key>
-# for keys containing ":". Names allow letters, digits, ".", "_", and "-",
-# are unique, and appear in logs instead of keys. Invalid files reject every
-# key. Grants only add; a key cannot lose roles.
+# The rendered file expands no env or secret() values.
+# Invalid files reject every key. Grants only add roles.
 
 roles:
   - name: pool-full
     grants:
-      # Full access (llama-swap v285 removed the root grant; it named these
-      # parts). This is the pool's only key with full access.
+      # Full access. This is the pool's only full-access key.
       - inference
       - operator
       - upstream

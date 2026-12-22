@@ -1,21 +1,15 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Check Home Assistant health with omp and the read-only MCP server. The
-# report run sends through ntfy without a sandbox.
+# Check Home Assistant health with omp and the read-only MCP server.
+# Reports use ntfy outside the sandbox.
 #
-#   mise run ha-monitor            agent run (dev.mise.ha-monitor)
-#   mise run ha-monitor report     manual ntfy report; dev.mise.ha-report sends
-#                                  monitor and repair together
+#   mise run ha-monitor            agent run
+#   mise run ha-monitor report     manual report
 #   mise run ha-monitor profile    print the generated profile
 #
-# The harness is mise-tasks/_agent-job.sh. The work dir is the HA repo; its
-# AGENTS.md and .omp/mcp.json provide context. The generated profile allows
-# repo reads and three file writes, while nono run enforces the network
-# allow-list. Secrets are the repo .ha_token and shared ntfy topic.
-#
-# A missing first log line before the first clock is normal. Run once to
-# initialize it.
+# Harness: mise-tasks/_agent-job.sh. The work dir is the HA repo.
+# A missing first log line before the first clock is normal.
 
 set -uo pipefail
 

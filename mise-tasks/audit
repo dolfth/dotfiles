@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Check installed mise tools for advisories and record the result weekly.
-# mise outdated reports newer releases; mise audit checks OSV.dev and exits 1
-# on advisories. This task only logs findings; mise upgrade is the response.
-# The dev.mise.audit agent appends one dated line to ~/Library/Logs/audit.log.
-# The check task fails when that log is stale. Both commands need network access.
+# Check mise tools for updates and advisories weekly.
+# mise outdated reports releases; mise audit checks OSV.dev.
+# The audit agent writes one dated line to ~/Library/Logs/audit.log.
+# Both commands need network access.
 
 set -uo pipefail # No -e. One line either way.
 

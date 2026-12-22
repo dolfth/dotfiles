@@ -1,23 +1,22 @@
-# Raise min_version only after upgrading every host. Older mise versions refuse all commands.
+# Raise min_version only after every host is upgraded.
 min_version = "2026.12.8"
 
 [env]
-# zshenv covers the plain `$SHELL -c` shells.
+# zsh -c reads this file through zshenv.
 EDITOR = "hx"
 VISUAL = "hx"
 
 [vars]
-# Fallbacks when the host module did not load.
+# Fallbacks when no host module loads.
 host = "localhost"
 accent = "color_blue"
 icon = "\U000F033D"   # nf-md-linux
 
-# You can address every host as <host>.<tailnet>.
+# Hosts use <host>.<tailnet>.
 tailnet = "foxhound-insen.ts.net"
 
-# gza overrides omp_base with 127.0.0.1. MagicDNS resolves the FQDN, not the
-# bare hostname. Render allowed_signers for every host; the nwa entry is a
-# read-only deploy key, not a login key. Login keys use
+# gza uses loopback for model servers.
+# The nwa key is a read-only deploy key. Login keys use
 # [bootstrap.ssh.authorized_keys].
 ssh_keys = """
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBA2RcuVWjT5vlSHUdcNi8hWcG5xiRI1BJcHjlWq1dqY
@@ -26,27 +25,25 @@ sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNza
 sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBKtQmypc3LsTzpN/AdUCxBMK+VQdqaQTz9HJBNtu8KoY50kFCz43kl0qbIgviSj1P/ICoMebH7oyiAo81kI460YAAAAEc3NoOg== gza
 """
 
-# A launchd job inherits exactly this PATH, and no other directory.
+# Launchd jobs inherit exactly this PATH.
 launchd_path = "{{ system_brew_prefix }}/bin:{{ env.HOME }}/.local/bin:{{ system_brew_prefix }}/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
-# Use the interactive release copy for interactive hosts. gza overrides it
-# with the daemon's root-owned copy so unattended jobs do not run a user-owned
-# binary. Never point mise_bin back at brew.
+# Use the interactive release copy. gza uses the daemon's root-owned copy.
+# Never point mise_bin back at brew.
 mise_bin = "{{ env.HOME }}/.local/bin/mise"
 
 [tools]
-# The asset pattern names the CLI tarball, so the .app zip never wins.
+# The asset pattern selects the CLI tarball, not the .app zip.
 "github:4evy/pared" = { version = "2.2.0", asset_pattern = "pared-macos-arm64.tar.gz", os = "macos" }
 uv = "0.13.15"
 
-# A latest entry installs only missing tools; it does not upgrade existing ones.
-# Off-name tap repositories need [bootstrap.brew.taps] URLs.
+# latest installs missing tools only. Off-name taps need [bootstrap.brew.taps] URLs.
 [bootstrap.brew]
-# Adopt brew installations instead of replacing them; replacement loses TCC privacy grants.
+# Adopt existing installations to preserve TCC privacy grants.
 adopt = true
 
 [bootstrap.packages]
-# mise installs and updates itself from releases. Interactive hosts use mise self-update;
-# the gza pull daemon uses --self-update. min_version gates every host.
+# mise updates itself from releases. Interactive hosts use mise self-update;
+# the gza pull daemon uses --self-update.
 "brew:bat" = "latest"
 "brew:dust" = "latest"
 "brew:exiftool" = "latest"

@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin || test x${HOST:-none} != xgza"
-# Install and verify the omp sandbox on gza. omp and local-omp use separate
-# profiles and root:wheel wrappers under /usr/local. Run checks unsandboxed;
-# ssh requires an attended terminal outside the sandbox. Other hosts skip.
+# Install and verify the omp sandbox on gza.
+# Run checks unsandboxed; SSH needs an attended terminal outside the sandbox.
 #
 #   mise run dev-agents          check, then install (needs sudo)
 #   mise run dev-agents check    static checks only, no sudo
 #
-# 1. Block ~/.config/herdr and its control socket.
-# 2. Deny HERDR_ENV and socket vars; keep HERDR_AGENT.
-# 3. Use nono wrap for omp; local-omp uses nono run for filtering.
-# 4. Pass full profile paths.
-# 5. Install root:wheel copies outside $HOME.
-# 6. Allow no $HOME, ~/.ssh, or secret-manager keys.
-# 7. Keep Documents denied by default.
-# 8. Generate local-omp's profile from omp.json and vars.omp_base.
-# 9. Keep local-omp state outside the daily profile.
-# 10. Allow the shared tsk store only in the daily profile.
-# 11. Block /usr/bin/ssh; signing still works through ssh-keygen and the agent.
+# Keep omp and local-omp profiles, wrappers, state, and SSH restrictions separate.
 
 set -euo pipefail
 

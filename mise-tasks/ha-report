@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Combine the ha-monitor and ha-repair reports into one daily ntfy message.
-# nwa-health and ha-update keep separate report agents.
+# Combine ha-monitor and ha-repair reports into one daily ntfy message.
+# Keep state, failure counts, quiet rules, and notes audits in _agent-job.sh.
 #
 #   mise run ha-report
 #
-# Call each job's report task with its own <JOB>_DRYRUN switch. Keep state,
-# failure counts, quiet rules, and notes audits in _agent-job.sh. Merge sections
-# in job order under the highest priority. Silent jobs add no section; failed
-# reports become loud sections.
-#
-# HA_REPORT_DRYRUN=1 prints the combined message instead of sending it. Run it
-# outside the omp sandbox after clock changes.
+# HA_REPORT_DRYRUN=1 prints the combined message without sending it.
+# Run it outside the omp sandbox after clock changes.
 
 set -uo pipefail
 

@@ -1,9 +1,7 @@
 # Managed by mise. macOS only.
 #
-# Use the Secure Enclave handle ~/.ssh/id_ecdsa_sk for signing and login.
-# ssh finds it by default; SSH_SK_PROVIDER (zshenv, config.fish, and ssh
-# plists) selects /usr/lib/ssh-keychain.dylib. The handle contains no secret.
-# List the CTK identity with `sc_auth list-ctk-identities`.
+# Use ~/.ssh/id_ecdsa_sk for signing and login.
+# SSH_SK_PROVIDER selects the keychain provider; the handle is not a secret.
 Host *
   UseKeychain yes
   AddKeysToAgent yes

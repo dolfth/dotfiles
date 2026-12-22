@@ -1,19 +1,10 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Run the repo checks from hooks and the final bootstrap hook. Seven parts:
-#   1. Config: mise env parses and mise fmt --check passes.
-#   2. Shellcheck: check every task script, helper, and hook.
-#   3. Idempotence: mise dot diff must be empty.
-#   4. Audit: dev.mise.audit is loaded and audit.log is less than 8 days old.
-#   5. Agent jobs: on gza, run and report agents are loaded and recent.
-#   6. Auth: on gza, auth.yaml contains the seeded key's SHA-256, one key,
-#      mode 600, and no apiKeys hook or setting.
-#   7. Launchd: loaded dev.mise.* agents have config declarations; apply does
-#      not remove retired agents.
-# Run from a normal, unsandboxed shell as the user with a host module selected.
-# Root, sandbox, and missing-HOST runs fail before checking. Required state
-# that cannot be read is a failure, not a silent skip.
+# Run repo checks from hooks and the final bootstrap hook.
+# Checks: config, shellcheck, dotfile drift, audit freshness, agent jobs, auth, and LaunchAgents.
+# Run as the user outside the sandbox with a host module selected.
+# Unreadable required state is a failure, not a silent skip.
 
 set -uo pipefail   # No -e. The checks add up their failures at the end.
 # Fail early instead of reporting success with unreadable dotfile or launchd state.

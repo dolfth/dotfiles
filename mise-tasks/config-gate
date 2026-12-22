@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Fail if the mise config does not parse, holds unknown fields, or is not formatted"
-# mise warns about misspelled keys and continues. Fail before the slow phases
-# start. The pre-packages hook, check task, and CI workflow call this task.
+# Fail before slow phases when mise warns about misspelled keys.
+# The pre-packages hook, check task, and CI workflow call this task.
 
 set -uo pipefail
 

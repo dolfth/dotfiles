@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin || test $(uname -m) != arm64 || test $(sw_vers -productVersion | cut -d. -f1) -lt 27"
-# Remove Apple Intelligence with pared (https://github.com/4evy/pared).
-# Disable every feature, install a managed profile to block downloads, and
-# remove downloaded models. SIP stays enabled. This task is a no-op off Apple
-# silicon or before macOS 27.
+# Remove Apple Intelligence with pared.
+# Disable features, block downloads, and remove downloaded models.
+# SIP stays enabled. This task is a no-op before macOS 27 on Apple silicon.
 
 set -uo pipefail   # No -e. One failing step must not stop the rest.
 

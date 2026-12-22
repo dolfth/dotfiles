@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Write a diffable manifest of app state under ~/Library. Run on both Macs
-# from a terminal; the omp sandbox blocks app-support trees. Diff the outputs
-# without their header comments:
+# Write a diffable app-state manifest under ~/Library.
+# Run on both Macs from a terminal; the omp sandbox blocks app-support trees.
+# Diff the outputs without header comments:
 #   diff <(grep -v '^#' inventory-gza.txt) <(grep -v '^#' inventory-mca.txt)
-# A '?' row on one host is open work. Compare accounts separately. Credentials
-# stay in the keychain; the manifest names only the account.
-#
-# Labels use first match: repo | brew:<tok> | sync | ?. Keep stable fields in
-# the saved file, write sizes to stdout only, skip du with --quick, and filter
-# Apple-owned entries.
+# Credentials stay in the keychain; the manifest names only the account.
+# Labels use first match: repo | brew:<tok> | sync | ?.
 set -euo pipefail
 shopt -s nullglob
 

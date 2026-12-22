@@ -1,12 +1,10 @@
-# Deploy as a copy. herdr rewrites this file during reset-keys and the
-# first-run wizard; a symlink would write backups into the repo. Saved SSH
-# machines are app state in this directory, not repo content.
+# Deploy as a copy. herdr rewrites this file during setup.
+# Saved SSH machines are app state, not repo content.
 
-# Disable the first-run notification wizard, which writes this file.
+# Disable the first-run wizard.
 onboarding = false
 
-# The prefix is ctrl+b. type = "pane" opens a terminal pane that closes
-# when the agent exits.
+# prefix+alt+c opens a pane that closes when the agent exits.
 [[keys.command]]
 key = "prefix+alt+c"
 type = "pane"
@@ -19,7 +17,7 @@ type = "pane"
 command = "omp"
 description = "sandboxed oh-my-pi"
 
-# tsk bindings are registered by `tsk setup herdr`; missing tsk leaves them inert.
+# tsk bindings require tsk setup herdr.
 [[keys.command]]
 key = "prefix+t"
 type = "plugin_action"
@@ -31,15 +29,13 @@ key = "prefix+a"
 type = "plugin_action"
 command = "herdr-tsk.quick-capture"
 description = "tsk quick capture"
-# Pin this value because herdr's UI rewrites it on first use.
+# herdr's UI rewrites this value on first use.
 [ui]
 agent_panel_sort = "spaces"
-# Avoid full repaints on window focus while agents stream output. Rare stale
-# pixels can remain until the next real redraw.
+# Avoid full repaints while agents stream output.
 redraw_on_focus_gained = false
 
-# New worktree uses <directory>/<repo>/<branch-slug>, with one checkout and
-# one agent per branch. Keep the default herdr path.
+# Keep the default worktree path.
 [worktrees]
 directory = "~/.herdr/worktrees"
 

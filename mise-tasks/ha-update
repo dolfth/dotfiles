@@ -1,19 +1,15 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Install pending Home Assistant updates with omp. The report run sends through
-# ntfy without a sandbox.
+# Install pending Home Assistant updates with omp.
+# Reports use ntfy outside the sandbox.
 #
-#   mise run ha-update            agent run (dev.mise.ha-update)
-#   mise run ha-update report     ntfy report (dev.mise.ha-update-report)
-#   mise run ha-update profile    print the generated job profile
+#   mise run ha-update            agent run
+#   mise run ha-update report     ntfy report
+#   mise run ha-update profile    print the generated profile
 #
-# This weekly job uses REST without a websockets venv and keeps no notes across
-# runs. Its draft is the only agent write. The network allow-list guards HA
-# writes, and the draft records the exact stop point after a killed run.
-#
-# A missing first log line before the first Friday is normal. Run once to
-# initialize it.
+# This weekly job uses REST and keeps only the draft as an agent write.
+# A missing first log line before the first Friday is normal.
 
 set -uo pipefail
 

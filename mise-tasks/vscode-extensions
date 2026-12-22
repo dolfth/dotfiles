@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install the vscodium extensions. mise has no marketplace backend, so this
-# list is the manifest. Reinstalling a present extension is a quick no-op.
+# Install the vscodium extensions listed below.
+# Reinstalling a present extension is a no-op.
 set -uo pipefail   # No -e. One failed extension must not stop the bootstrap.
 
 if ! command -v codium >/dev/null 2>&1; then

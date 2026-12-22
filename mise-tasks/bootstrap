@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Heal declared LaunchAgents after macos-launchd-agents rewrites plists.
-# Load missing jobs and kickstart loaded jobs that are not running. Healthy
-# agents and running servers are left alone. This task is a no-op off macOS
-# or when no agents are declared.
+# Heal declared LaunchAgents after plists are rewritten.
+# Load missing jobs and kickstart loaded jobs that are not running.
+# This task is a no-op off macOS or when no agents are declared.
 
 set -uo pipefail   # No -e. One failing agent must not stop the rest.
 

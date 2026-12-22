@@ -1,39 +1,19 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # the parameters below are assigned by the sourcing job
-# Shared harness for scheduled omp agent jobs on gza: ha-monitor,
-# ha-update, and nwa-health. Each job sets parameters, defines hooks, and
-# calls agent_main.
+# Shared harness for scheduled omp jobs on gza.
+# Each job sets parameters, defines hooks, and calls agent_main.
 #
-# Invariants:
-# - $state holds started, skipped, quiet, summary.md, result, failures, and
-#   runs/<ts>/ archives for 30 days. The agent cannot write it; the report
-#   reads the archived result.
-# - Each run appends one dated line to ~/Library/Logs/<job>.log in the format
-#   "%Y-%m-%d %H:%M <job> <msg>". The check task parses these lines. Every
-#   exit archives the run, including preflight skips.
-# - launchd has no timeout. The loop enforces the limit and records a killed
-#   marker to distinguish timeouts from crashes.
-# - Reports send through ntfy outside the sandbox: success is silent, a new
-#   failure is high priority, persistent failure is low priority, and recovery
-#   sends one normal-priority message.
+# State archives runs for 30 days. The agent cannot write it; reports read it.
+# Each run appends one dated line to ~/Library/Logs/<job>.log.
+# launchd has no timeout. The loop enforces the limit and records kills.
+# Reports use ntfy outside the sandbox. Success is silent; failures and recovery notify.
 #
-# Each job sets job_name, repo_label, repo_dir, state, work, draft, ntfy_file,
-# log, model, timeout_min, quiet_answer, and quiet_norm. quiet_norm removes
-# whitespace and asterisks from quiet_answer.
+# Jobs set job_name, repo_label, repo_dir, state, work, draft, ntfy_file,
+# log, model, timeout_min, quiet_answer, and quiet_norm.
+# Defaults cover stale_days, notes, notes_limit, profile_base, nono_mode, and usage_extra.
 #
-# Defaults cover stale_days=1, notes, notes_limit, profile_base, nono_mode,
-# and usage_extra. nono_mode=run enforces the network allow-list; wrap permits
-# ssh and is not allowed for jobs.
-#
-# Hooks:
-# - job_preflight writes skipped or quiet/result/summary.md to skip without a
-#   model load.
-# - job_profile prints the generated nono profile.
-# - job_setup exports job-specific environment after the common PATH/TMPDIR/Bun cache.
-# - job_prompt supplies the prompt.
-# - job_postrun runs outside the sandbox after a clean run; non-zero fails the run.
-#
-# Set <JOB>_DRYRUN in upper case to print a report without sending it.
+# Hooks: job_preflight, job_profile, job_setup, job_prompt, job_postrun.
+# Set <JOB>_DRYRUN=1 to print a report without sending it.
 
 agent_heartbeat() { # One dated line per run. Part 5 of the check task parses them.
   mkdir -p "$(dirname "$log")"

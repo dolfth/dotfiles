@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Hash the UI defaults before bootstrap writes them. The final system-check
-# compares that hash with the current export; an unchanged export means Dock,
-# Finder, and the other UI processes can stay running.
+# Hash UI defaults before bootstrap.
+# system-check compares the later export and avoids unnecessary restarts.
 set -euo pipefail
 
 # shellcheck source=mise-tasks/_defaults.sh

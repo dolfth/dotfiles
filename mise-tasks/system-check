@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #MISE tags=["macos"]
 #MISE skip_if="test $(uname) != Darwin"
-# Run user-level settings without sudo. The system part needs a TTY; an
-# unattended run exits nonzero instead of claiming full convergence.
+# Run user-level settings without sudo.
+# The system part needs a TTY; unattended runs fail instead of claiming convergence.
 
 set -uo pipefail   # No -e before sudo. Some commands fail as normal work (defaults, killall).
 
