@@ -12,8 +12,8 @@
 #   7. Launchd: loaded dev.mise.* agents have config declarations; apply does
 #      not remove retired agents.
 # Run from a normal, unsandboxed shell as the user with a host module selected.
-# Root, sandbox, and missing-HOST runs fail before checking because convergence
-# cannot be verified.
+# Root, sandbox, and missing-HOST runs fail before checking. Required state
+# that cannot be read is a failure, not a silent skip.
 
 set -uo pipefail   # No -e. The checks add up their failures at the end.
 # Fail early instead of reporting success with unreadable dotfile or launchd state.
@@ -31,7 +31,10 @@ rc=0
 file_state() {
   local out
   out=$(ls -d "$1" 2>&1) && { echo visible; return; }
-  case "$out" in *"Operation not permitted"*) echo denied ;; *) echo absent ;; esac
+  case "$out" in
+    *"Operation not permitted"*|*"Permission denied"*) echo denied ;;
+    *) echo absent ;;
+  esac
 }
 
 echo "== 1. config gate"
@@ -58,25 +61,21 @@ fi
 
 echo "== 3. dotfiles idempotence"
 # Templates need no secret: llama-swap key files render in bootstrap.files.
-if [ "$(id -u)" -eq 0 ]; then
-  echo "   ⚠️ running as root: the dotfiles sit in the user's HOME. Leg skipped. Run as the user"
-else
-      # EPERM looks like absence to [ -e ]; use ls to identify sandbox denial.
-  probe=$(ls "$HOME/.config/starship.toml" 2>&1)
-  case "$probe" in
-    *"Operation not permitted"*)
-      echo "   ⏭️ sandboxed shell: dotfile targets unreadable. Leg skipped. Run outside the omp sandbox"
-      ;;
-    *)
-      if diff_out=$(mise dot diff 2>&1); then
-        echo "   ✅ no drift: the deployed files match the repo"
-      else
-        printf '%s\n' "$diff_out" | grep -E '^dotfile differs' >&2 || printf '%s\n' "$diff_out" >&2
-        rc=1; echo "   ❌ drift above: mise dotfiles apply (or mise bootstrap) to converge, else commit the live edits"
-      fi
-      ;;
-  esac
-fi
+# EPERM looks like absence to [ -e ]; use ls to identify sandbox denial.
+case "$(file_state "$HOME/.config/starship.toml")" in
+  denied)
+    rc=1
+    echo "   ❌ dotfile targets unreadable. Run as the user outside the sandbox" >&2
+    ;;
+  *)
+    if diff_out=$(mise dot diff 2>&1); then
+      echo "   ✅ no drift: the deployed files match the repo"
+    else
+      printf '%s\n' "$diff_out" | grep -E '^dotfile differs' >&2 || printf '%s\n' "$diff_out" >&2
+      rc=1; echo "   ❌ drift above: mise dotfiles apply (or mise bootstrap) to converge, else commit the live edits"
+    fi
+    ;;
+esac
 
 echo "== 4. audit log freshness"
 if [ "$(id -u)" -eq 0 ]; then
@@ -89,9 +88,8 @@ if ! launchctl print "$agent" >/dev/null 2>&1; then
 elif [ ! -f "$log" ]; then
   # Grace for a newly installed agent. The final hook runs this task at every
   # bootstrap, and a fresh install has not reached its first calendar time.
-  # Past the grace window, the schedule is broken. The sandbox blocks
-  # ~/Library/LaunchAgents. Report an unreadable install date as unreadable,
-  # and never state it as "never ran".
+  # Past the grace window, the schedule is broken. An unreadable install date
+  # is a failed check, not proof of a healthy schedule.
   plist="$HOME/Library/LaunchAgents/dev.mise.audit.plist"
   case "$(file_state "$plist")" in
     visible)
@@ -101,7 +99,7 @@ elif [ ! -f "$log" ]; then
         rc=1; echo "   ❌ agent loaded but $(basename "$log") missing. It has never run: mise run audit" >&2
       fi ;;
     denied)
-      echo "   ⚠️ log missing and the install date is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
+      rc=1; echo "   ❌ log missing and the install date is unreadable. Run as the user outside the sandbox" >&2 ;;
     *)
       rc=1; echo "   ❌ agent loaded but the plist is absent. $(basename "$log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
   esac
@@ -160,11 +158,8 @@ for jm in "ha-monitor:2" "ha-repair:2" "ha-update:8" "nwa-health:2"; do
     || ! launchctl print "gui/$(id -u)/${jm_rep}" >/dev/null 2>&1; then
     rc=1; echo "   ❌ ${jm_name} agents not loaded. Apply: mise bootstrap macos launchd-agents apply" >&2
   elif [ ! -f "$jm_log" ]; then
-    # The grace window is the freshness limit of the job itself, not a flat
-    # 2 days.
-    # ha-update's weekly clock may not have fired yet, and that is fine. A
-    # denial reports "unverifiable here" and never makes a claim. The
-    # unsandboxed check in the final hook is where this branch has force.
+    # The grace window is the job's freshness limit, not a flat two days.
+    # An unreadable install date is a failed check, not a healthy schedule.
     case "$(file_state "$jm_plist")" in
       visible)
         if [ -n "$(find "$jm_plist" -mtime "-$((jm_max + 1))" 2>/dev/null)" ]; then
@@ -173,7 +168,7 @@ for jm in "ha-monitor:2" "ha-repair:2" "ha-update:8" "nwa-health:2"; do
           rc=1; echo "   ❌ ${jm_name} agents loaded but $(basename "$jm_log") missing. They have never run: mise run ${jm_name}" >&2
         fi ;;
       denied)
-        echo "   ⚠️ ${jm_name}: log missing and the install date is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
+        rc=1; echo "   ❌ ${jm_name}: log missing and the install date is unreadable. Run as the user outside the sandbox" >&2 ;;
       *)
         rc=1; echo "   ❌ ${jm_name} agents loaded but the plist is absent. $(basename "$jm_log") cannot appear: mise bootstrap macos launchd-agents apply" >&2 ;;
     esac
@@ -210,7 +205,7 @@ else
   if [ "$(id -u)" -eq 0 ]; then lsd="/Users/dolf/.config/llama-swap"; else lsd="$HOME/.config/llama-swap"; fi
   case "$(file_state "$lsd")" in
     denied)
-      echo "   ⚠️ ${lsd} is unreadable in the sandbox. Unverifiable here, the bootstrap check run is the gate" ;;
+      rc=1; echo "   ❌ ${lsd} is unreadable. Run as the user outside the sandbox" >&2 ;;
     absent)
       rc=1; echo "   ❌ ${lsd} absent. The files phase never ran: sudo mise bootstrap files apply" >&2 ;;
     *)
@@ -246,26 +241,28 @@ echo "== 7. launchd agent set"
 # Compare loaded gui agents with configured names. Ignore the disabled-services
 # table, which contains inert retired labels.
 h="$(host_id)"
-if [ "$(id -u)" -eq 0 ]; then
-  echo "   ⚠️ running as root: the agents live in the user's gui domain. Unverifiable here. Run as the user"
-elif [ -z "$h" ]; then
-  echo "   ⏭️ HOST unset, run through mise (the host module sets it): skipped"
-elif ! gui_state=$(launchctl print "gui/$(id -u)" 2>/dev/null); then
-  echo "   ⚠️ launchctl print gui/$(id -u) failed. Unverifiable here"
+if ! gui_state=$(launchctl print "gui/$(id -u)" 2>/dev/null); then
+  rc=1
+  echo "   ❌ launchctl print gui/$(id -u) failed. Run as the user outside the sandbox" >&2
 else
   want=$(sed -nE 's/^\[bootstrap\.macos\.launchd\.agents\.([^]]+)\][[:space:]]*$/dev.mise.\1/p' \
     mise.toml "mise.$h.toml" 2>/dev/null | sort -u)
   loaded=$(sed -n '/^\tservices = {/,/^\tunmanaged/p' <<<"$gui_state" \
     | grep -oE 'dev\.mise\.[a-z0-9.-]+' | sort -u)
   stale=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$loaded"))
-  if [ -n "$stale" ]; then
+  missing=$(comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$loaded"))
+  if [ -n "$stale" ] || [ -n "$missing" ]; then
     rc=1
+    while read -r missing_label; do
+      [ -n "$missing_label" ] || continue
+      echo "   ❌ ${missing_label} is declared but not loaded. Apply: mise bootstrap macos launchd-agents apply" >&2
+    done <<<"$missing"
     while read -r stale_label; do
       [ -n "$stale_label" ] || continue
       echo "   ❌ ${stale_label} is loaded but the config does not declare it. Stale clock: launchctl bootout gui/$(id -u)/${stale_label} && rm ~/Library/LaunchAgents/${stale_label}.plist" >&2
     done <<<"$stale"
   else
-    echo "   ✅ loaded agents match the config: $(grep -c . <<<"$loaded") loaded, none stale"
+    echo "   ✅ loaded agents match the config: $(grep -c . <<<"$loaded") loaded, none stale or missing"
   fi
 fi
 

@@ -1,6 +1,8 @@
 # Run portable config, lock, and shellcheck checks in CI. Local hooks can be
 # skipped with --no-verify; this workflow cannot. macOS-state convergence requires
-# an unsandboxed user run of `mise run check`; CI cannot verify it.
+# an unsandboxed user run of `mise run check`; CI cannot verify it. The local gate
+# fails when required state is unreadable. A deliberate --no-verify bypass is not
+# proof of convergence.
 name: check
 
 on:
