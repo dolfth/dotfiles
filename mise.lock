@@ -3,38 +3,38 @@
 lockfile_version = 5
 
 [[tools."github:4evy/pared"]]
-version = "2.2.0"
+version = "2.3.0"
 backend = "github:4evy/pared"
-specifiers = ["2.2.0"]
+specifiers = ["2.3.0"]
 
 [tools."github:4evy/pared".options]
 asset_pattern = "pared-macos-arm64.tar.gz"
 
 [tools."github:4evy/pared"."platforms.macos-arm64"]
-checksum = "sha256:14d6bba36cf00facc9b736348fe6a36b60f5b65a320b3eece66e41cb8d1613f9"
+checksum = "sha256:c6ad249ebad3386c85a22b9b28cb2cb7db5ec6d0c5abb53949b16ce4afcc8eaa"
 checksum_source = "mise-versions"
-url = "https://github.com/4evy/pared/releases/download/2.2.0/pared-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/4evy/pared/releases/assets/625800946"
+url = "https://github.com/4evy/pared/releases/download/2.3.0/pared-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/4evy/pared/releases/assets/884972323"
 
 [tools."github:4evy/pared"."platforms.macos-x64"]
-checksum = "sha256:14d6bba36cf00facc9b736348fe6a36b60f5b65a320b3eece66e41cb8d1613f9"
+checksum = "sha256:c6ad249ebad3386c85a22b9b28cb2cb7db5ec6d0c5abb53949b16ce4afcc8eaa"
 checksum_source = "mise-versions"
-url = "https://github.com/4evy/pared/releases/download/2.2.0/pared-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/4evy/pared/releases/assets/625800946"
+url = "https://github.com/4evy/pared/releases/download/2.3.0/pared-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/4evy/pared/releases/assets/884972323"
 
 [[tools.uv]]
-version = "0.13.15"
+version = "0.14.0"
 backend = "aqua:astral-sh/uv"
-specifiers = ["0.13.15"]
+specifiers = ["0.14.0"]
 
 [tools.uv."platforms.macos-arm64"]
-checksum = "sha256:fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648064"
+checksum = "sha256:9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898257654"
 provenance = "github-attestations"
 
 [tools.uv."platforms.macos-x64"]
-checksum = "sha256:75e3ab5a3697d6dcc63c1a164d22e1737b7f3d14f81ee0a139eae6727f95def5"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648527"
+checksum = "sha256:07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45"
+url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258066"
 provenance = "github-attestations"

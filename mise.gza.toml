@@ -184,9 +184,9 @@ kickstart = true
 # --upgrade: Sparkle self-updates LuxMini and upgrade could replace a newer bundle with the
 # declared older version.
 [bootstrap.packages."macos-app:luxmini"]
-version = "0.5.4"
+version = "0.5.5"
 url = "https://github.com/bastiencantet/luxmini-public/releases/download/v{{version}}/LuxMini-{{version}}.dmg"
-sha256 = "a293408a2ce21101e2526a19515e40f8323d7d0d2e5046a984558362929d3532"
+sha256 = "0a36f7775b867c242142d4f4639b3fd4973097ba7156e791fa5698213a279e49"
 artifact = "LuxMini.app"
 adopt = true
 
