@@ -54,7 +54,7 @@ providers:
       - text
       - image
       maxTokens: 32768
-      name: Mistral 5 Nano (Splash)
+      name: Mistral 5 Nano (Splash PR #1312)
       reasoning: true
     - contextWindow: 262144
       cost:

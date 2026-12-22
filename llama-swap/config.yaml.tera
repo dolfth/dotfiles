@@ -36,9 +36,10 @@ models:
     proxy: http://127.0.0.1:8100
 
   "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL":
-    # Requires splash with NemoChonk support.
-    name: "Mistral 5 Nano (Splash)"
-    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL --port 8200 --host 127.0.0.1 --max-context 262144 --idle-release 15m --max-cache-disk 32G --thinking-token-budget 8192
+    # PR #1312 runtime required; stable splash 1.9.1 has no Nano support.
+    # Use the cached split GGUF and its companion MTP/projector offline.
+    name: "Mistral 5 Nano (Splash PR #1312)"
+    cmd: {{ system_brew_prefix }}/opt/splash/bin/splash serve --model unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL --model-dir /Users/dolf/.cache/huggingface/hub/models--unsloth--NemoChonk-Nano-95B-A7B-Preview-GGUF/snapshots/25d0e9572ce7fec24a70273d1b1e745f5f052290/UD-Q4_K_XL --mmproj /Users/dolf/.cache/huggingface/hub/models--unsloth--NemoChonk-Nano-95B-A7B-Preview-GGUF/snapshots/25d0e9572ce7fec24a70273d1b1e745f5f052290/mmproj-BF16.gguf --offline --port 8200 --host 127.0.0.1 --max-context 262144 --weights auto --reasoning-effort none --sampling-default temperature=0 --idle-release 15m --max-cache-disk 32G
     proxy: http://127.0.0.1:8200
 
   "Mistral-5-Nano-oQ4e":
