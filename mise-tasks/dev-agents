@@ -7,7 +7,7 @@
 #   mise run dev-agents          check, then install (needs sudo)
 #   mise run dev-agents check    static checks only, no sudo
 #
-# Keep omp and local-omp profiles, wrappers, state, and SSH restrictions separate.
+# Keep omp, local-omp, and paseo-omp profiles, wrappers, state, and SSH restrictions separate.
 
 set -euo pipefail
 
@@ -20,11 +20,17 @@ wrapper_src="$root/nono/omp-wrapper.sh"
 agents_md_src="$root/nono/AGENTS-sandbox.md"
 local_wrapper_src="$root/nono/local-omp-wrapper.sh"
 agents_local_src="$root/nono/AGENTS-sandbox-local.md"
+paseo_wrapper_src="$root/nono/paseo-omp-wrapper.sh"
+paseo_monitor_wrapper_src="$root/nono/paseo-ha-monitor-omp-wrapper.sh"
 
 profile_dst=/usr/local/etc/nono/omp.json
 local_profile_dst=/usr/local/etc/nono/local-omp.json
 wrapper_dst=/usr/local/bin/omp
 local_wrapper_dst=/usr/local/bin/local-omp
+paseo_profile_dst=/usr/local/etc/nono/paseo-omp.json
+paseo_wrapper_dst=/usr/local/bin/paseo-omp
+paseo_monitor_profile_dst=/usr/local/etc/nono/paseo-ha-monitor.json
+paseo_monitor_wrapper_dst=/usr/local/bin/paseo-ha-monitor-omp
 raw_dst=/usr/local/bin/omp-unsandboxed
 
 # Invisible to the daily sandbox (rule 9).
@@ -64,6 +70,61 @@ gen_local_profile() {
   ' "$profile_src"
 }
 
+# Generate the Paseo profile from omp.json so file rules stay shared.
+gen_paseo_profile() {
+  jq --arg base "$(omp_base)" '
+    .meta.name = "paseo-omp-ha"
+    | .meta.description = "Paseo OMP for Home Assistant repair"
+    | .workdir = { "access": "none" }
+    | .network = { "allow_domain": [$base], "open_port": [9292] }
+    | .filesystem.allow += [
+        "$HOME/code/homeassistant",
+        "$HOME/.local/state/agent-jobs/ha-repair"
+      ]
+    | .filesystem.deny += [
+        "$HOME/code/homeassistant/monitor-notes.md",
+        "$HOME/code/homeassistant/report-draft.md",
+        "$HOME/code/homeassistant/repair-plan.json"
+      ]
+    | .filesystem.suppress_save_prompt = ((.filesystem.suppress_save_prompt // []) + [
+        "$HOME/code/homeassistant/monitor-notes.md",
+        "$HOME/code/homeassistant/report-draft.md",
+        "$HOME/code/homeassistant/repair-plan.json",
+        "$HOME/.local/state/agent-jobs/ha-repair/agent.err",
+        "$HOME/.local/state/agent-jobs/ha-repair/summary.md",
+        "$HOME/code",
+        "$HOME/code/nwa-health"
+      ])
+  ' "$profile_src"
+}
+
+# Generate the Paseo monitor profile with writes limited to its three files.
+gen_paseo_monitor_profile() {
+  jq \
+    --arg base "$(omp_base)" \
+    --arg repo "$HOME/code/homeassistant" \
+    --arg state "$HOME/.local/state/agent-jobs/ha-monitor" \
+    --arg prompt "$HOME/.config/mise/agent-jobs/ha-monitor.md" '
+    .meta.name = "paseo-omp-ha-monitor"
+    | .meta.description = "Paseo OMP for read-only Home Assistant monitoring"
+    | .workdir = { "access": "read" }
+    | .network = { "allow_domain": [$base], "open_port": [9292] }
+    | .filesystem.read = ((.filesystem.read // []) + [$repo, ($state + "/venv")])
+    | .filesystem.read_file = ((.filesystem.read_file // []) + [$prompt])
+    | .filesystem.allow_file = ((.filesystem.allow_file // []) + [
+        ($repo + "/monitor-notes.md"),
+        ($repo + "/report-draft.md"),
+        ($repo + "/repair-plan.json")
+      ])
+    | .filesystem.deny += ["$HOME/.tsk"]
+    | .filesystem.suppress_save_prompt = ((.filesystem.suppress_save_prompt // []) + [
+        ($repo + "/monitor-notes.md"),
+        ($repo + "/report-draft.md"),
+        ($repo + "/repair-plan.json")
+      ])
+  ' "$profile_src"
+}
+
 ##### check: prove rules 1 to 11 on this machine ##############################
 
 check() {
@@ -76,9 +137,13 @@ check() {
 
   # nono checks the deepest existing parent. Create directories before running
   # ALLOW tests; Seatbelt ignores existence and install recreates them.
-  mkdir -p "$HOME/.tsk" "$HOME/.omp/agent" "$HOME/.omp/profiles/local/agent/memories/mnemopi"
+  mkdir -p "$HOME/.tsk" "$HOME/.omp/agent" "$HOME/.omp/profiles/local/agent/memories/mnemopi" \
+           "$HOME/code/homeassistant" "$HOME/.local/state/agent-jobs/ha-repair" \
+           "$HOME/.cache/nono-tmp/paseo-omp"
 
   nono profile validate "$profile_src" >/dev/null || fail "profile does not validate"
+  [ -f "$root/nono/paseo-omp-config.yml" ] \
+    || fail "Paseo OMP config overlay is missing"
 
   # Rule 2: only the three herdr control vars are removed.
   local vars
@@ -105,6 +170,14 @@ check() {
   gen="$(mktemp)"
   gen_local_profile > "$gen" || fail "cannot generate local-omp profile"
   nono profile validate "$gen" >/dev/null || fail "generated local-omp profile does not validate"
+  local paseo_gen
+  paseo_gen="$(mktemp)"
+  gen_paseo_profile > "$paseo_gen" || fail "cannot generate paseo-omp profile"
+  nono profile validate "$paseo_gen" >/dev/null || fail "generated paseo-omp profile does not validate"
+  local paseo_monitor_gen
+  paseo_monitor_gen="$(mktemp)"
+  gen_paseo_monitor_profile > "$paseo_monitor_gen" || fail "cannot generate Paseo monitor profile"
+  nono profile validate "$paseo_monitor_gen" >/dev/null || fail "generated Paseo monitor profile does not validate"
 
   # Rule 8: the model host stays open, and everything on the internet is
   # blocked.
@@ -118,6 +191,37 @@ check() {
   local local_docs_why
   local_docs_why=$(nono_why --profile "$gen" --workdir "$root" --path "$HOME/Documents" 2>&1 || true)
   case "$local_docs_why" in DENIED*) ;; *) fail "local-omp: \$HOME/Documents not denied (${local_docs_why:-no output})" ;; esac
+  # Paseo grants the HA repo and repair state, but no other code or home dirs.
+  local paseo_repo_why paseo_state_why paseo_other_why
+  paseo_repo_why=$(nono_why --profile "$paseo_gen" --path "$HOME/code/homeassistant" 2>&1 || true)
+  case "$paseo_repo_why" in ALLOWED*) ;; *) fail "paseo-omp cannot access the HA repo (${paseo_repo_why:-no output})" ;; esac
+  paseo_state_why=$(nono_why --profile "$paseo_gen" --path "$HOME/.local/state/agent-jobs/ha-repair" 2>&1 || true)
+  case "$paseo_state_why" in ALLOWED*) ;; *) fail "paseo-omp cannot access repair state (${paseo_state_why:-no output})" ;; esac
+  paseo_other_why=$(nono_why --profile "$paseo_gen" --path "$HOME/code/other" 2>&1 || true)
+  case "$paseo_other_why" in DENIED*) ;; *) fail "paseo-omp can access another repo (${paseo_other_why:-no output})" ;; esac
+  local paseo_model_why paseo_remote_why paseo_ha_why
+  paseo_model_why=$(nono_why --profile "$paseo_gen" --host "$(omp_base)" --port 9292 2>&1 || true)
+  case "$paseo_model_why" in ALLOWED*) ;; *) fail "paseo-omp cannot reach the model host (${paseo_model_why:-no output})" ;; esac
+  paseo_remote_why=$(nono_why --profile "$paseo_gen" --host api.openai.com 2>&1 || true)
+  case "$paseo_remote_why" in DENIED*) ;; *) fail "paseo-omp remote network not denied (${paseo_remote_why:-no output})" ;; esac
+  paseo_ha_why=$(nono_why --profile "$paseo_gen" --allow-domain ha.example --host ha.example --port 8123 2>&1 || true)
+  case "$paseo_ha_why" in ALLOWED*) ;; *) fail "paseo-omp cannot reach HA (${paseo_ha_why:-no output})" ;; esac
+  local paseo_ssh_why paseo_docs_why paseo_notes_why
+  paseo_ssh_why=$(nono_why --profile "$paseo_gen" --path /usr/bin/ssh 2>&1 || true)
+  case "$paseo_ssh_why" in DENIED*) ;; *) fail "paseo-omp can exec ssh (${paseo_ssh_why:-no output})" ;; esac
+  paseo_docs_why=$(nono_why --profile "$paseo_gen" --path "$HOME/Documents" 2>&1 || true)
+  case "$paseo_docs_why" in DENIED*) ;; *) fail "paseo-omp can read Documents (${paseo_docs_why:-no output})" ;; esac
+  paseo_notes_why=$(nono_why --profile "$paseo_gen" --path "$HOME/code/homeassistant/monitor-notes.md" 2>&1 || true)
+  case "$paseo_notes_why" in DENIED*) ;; *) fail "paseo-omp can write monitor notes (${paseo_notes_why:-no output})" ;; esac
+  local monitor_repo_why monitor_notes_why monitor_tsk_why monitor_prompt_why
+  monitor_repo_why=$(nono_why --profile "$paseo_monitor_gen" --op read --path "$HOME/code/homeassistant" 2>&1 || true)
+  case "$monitor_repo_why" in ALLOWED*) ;; *) fail "Paseo monitor cannot read the HA repo (${monitor_repo_why:-no output})" ;; esac
+  monitor_notes_why=$(nono_why --profile "$paseo_monitor_gen" --op write --path "$HOME/code/homeassistant/monitor-notes.md" 2>&1 || true)
+  case "$monitor_notes_why" in ALLOWED*) ;; *) fail "Paseo monitor cannot write monitor notes (${monitor_notes_why:-no output})" ;; esac
+  monitor_tsk_why=$(nono_why --profile "$paseo_monitor_gen" --op readwrite --path "$HOME/.tsk" 2>&1 || true)
+  case "$monitor_tsk_why" in DENIED*) ;; *) fail "Paseo monitor can reach the tsk store (${monitor_tsk_why:-no output})" ;; esac
+  monitor_prompt_why=$(nono_why --profile "$paseo_monitor_gen" --op read --path "$HOME/.config/mise/agent-jobs/ha-monitor.md" 2>&1 || true)
+  case "$monitor_prompt_why" in ALLOWED*) ;; *) fail "Paseo monitor cannot read its prompt (${monitor_prompt_why:-no output})" ;; esac
 
   # Rule 9: the daily sandbox cannot see local state, and local-omp can read
   # its state.
@@ -165,6 +269,23 @@ check() {
     || fail "local wrapper does not export HERDR_AGENT=local-omp"
   grep -q "export OMP_PROFILE=local" "$local_wrapper_src" \
     || fail "local wrapper does not export OMP_PROFILE=local (state isolation, #9)"
+  # Paseo uses supervised run and never grants an arbitrary CWD.
+  grep -q -- "--profile $paseo_profile_dst" "$paseo_wrapper_src" \
+    || fail "paseo wrapper does not pass --profile $paseo_profile_dst"
+  grep -q "nono run " "$paseo_wrapper_src" || fail "paseo wrapper does not use 'nono run'"
+  grep -q "export HA_URL=" "$paseo_wrapper_src" || fail "paseo wrapper does not export HA_URL"
+  if grep -q '^[[:space:]]*--allow-cwd' "$paseo_wrapper_src"; then
+    fail "paseo wrapper must not grant an arbitrary CWD"
+  fi
+  grep -q -- "--profile $paseo_monitor_profile_dst" "$paseo_monitor_wrapper_src" \
+    || fail "Paseo monitor wrapper does not pass --profile $paseo_monitor_profile_dst"
+  grep -q "nono run " "$paseo_monitor_wrapper_src" \
+    || fail "Paseo monitor wrapper does not use 'nono run'"
+  grep -q "export HA_PY=" "$paseo_monitor_wrapper_src" \
+    || fail "Paseo monitor wrapper does not export HA_PY"
+  if grep -q '^[[:space:]]*--allow-cwd' "$paseo_monitor_wrapper_src"; then
+    fail "Paseo monitor wrapper must not grant an arbitrary CWD"
+  fi
 
   # Rule 9 in the text: the daily profile blocks the tree, and the generated
   # profile must not.
@@ -189,7 +310,7 @@ check() {
 
   # Rule 6: no profile allows $HOME, ~/.ssh, or secret-manager key paths.
   local pf grants
-  for pf in "$profile_src" "$gen"; do
+  for pf in "$profile_src" "$gen" "$paseo_gen" "$paseo_monitor_gen"; do
     grants=$(jq -r '[.filesystem | (.allow // [])[], (.allow_file // [])[], (.read // [])[], (.read_file // [])[]] | join(" ")' "$pf")
     # Quote the loop words. They must match the $HOME text in the profile
     # JSON.
@@ -201,8 +322,9 @@ check() {
 
   # Rule 5 on the installed copies.
   local p
-  for f in "$profile_dst" "$local_profile_dst" \
-           "$wrapper_dst" "$local_wrapper_dst" "$raw_dst"; do
+  for f in "$profile_dst" "$local_profile_dst" "$paseo_profile_dst" \
+           "$paseo_monitor_profile_dst" "$wrapper_dst" "$local_wrapper_dst" "$paseo_wrapper_dst" \
+           "$paseo_monitor_wrapper_dst" "$raw_dst"; do
     [ -e "$f" ] || { echo "  (not installed yet: $f)"; continue; }
     p=$(stat -f '%Su:%Sg' "$f")
     [ "$p" = "root:wheel" ] || fail "$f is owned by $p, want root:wheel (the agent could edit its own sandbox)"
@@ -218,6 +340,12 @@ check() {
   if [ -e "$local_profile_dst" ] && ! cmp -s "$gen" "$local_profile_dst"; then
     stale="${stale:+$stale, }$local_profile_dst"
   fi
+  if [ -e "$paseo_profile_dst" ] && ! cmp -s "$paseo_gen" "$paseo_profile_dst"; then
+    stale="${stale:+$stale, }$paseo_profile_dst"
+  fi
+  if [ -e "$paseo_monitor_profile_dst" ] && ! cmp -s "$paseo_monitor_gen" "$paseo_monitor_profile_dst"; then
+    stale="${stale:+$stale, }$paseo_monitor_profile_dst"
+  fi
   if [ -n "$brew_prefix" ] && [ -e "$wrapper_dst" ] \
      && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$wrapper_src") "$wrapper_dst"; then
     stale="${stale:+$stale, }$wrapper_dst"
@@ -225,6 +353,14 @@ check() {
   if [ -n "$brew_prefix" ] && [ -e "$local_wrapper_dst" ] \
      && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$local_wrapper_src") "$local_wrapper_dst"; then
     stale="${stale:+$stale, }$local_wrapper_dst"
+  fi
+  if [ -n "$brew_prefix" ] && [ -e "$paseo_wrapper_dst" ] \
+     && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$paseo_wrapper_src") "$paseo_wrapper_dst"; then
+    stale="${stale:+$stale, }$paseo_wrapper_dst"
+  fi
+  if [ -n "$brew_prefix" ] && [ -e "$paseo_monitor_wrapper_dst" ] \
+     && ! cmp -s <(sed "s|__BREW_PREFIX__|$brew_prefix|g" "$paseo_monitor_wrapper_src") "$paseo_monitor_wrapper_dst"; then
+    stale="${stale:+$stale, }$paseo_monitor_wrapper_dst"
   fi
   if [ -e "$raw_dst" ] && ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
     stale="${stale:+$stale, }$raw_dst"
@@ -280,10 +416,26 @@ install_stack() {
   gen_local_profile > "$local_profile"
   sudo install -o root -g wheel -m 644 "$local_profile" "$local_profile_dst"
   rm -f "$local_profile"
+  paseo_profile="$(mktemp)"
+  gen_paseo_profile > "$paseo_profile"
+  sudo install -o root -g wheel -m 644 "$paseo_profile" "$paseo_profile_dst"
+  rm -f "$paseo_profile"
+  paseo_monitor_profile="$(mktemp)"
+  gen_paseo_monitor_profile > "$paseo_monitor_profile"
+  sudo install -o root -g wheel -m 644 "$paseo_monitor_profile" "$paseo_monitor_profile_dst"
+  rm -f "$paseo_monitor_profile"
 
   tmp_wrapper="$(mktemp)"
   sed "s|__BREW_PREFIX__|$brew_prefix|g" "$local_wrapper_src" > "$tmp_wrapper"
   sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$local_wrapper_dst"
+  rm -f "$tmp_wrapper"
+  tmp_wrapper="$(mktemp)"
+  sed "s|__BREW_PREFIX__|$brew_prefix|g" "$paseo_wrapper_src" > "$tmp_wrapper"
+  sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$paseo_wrapper_dst"
+  rm -f "$tmp_wrapper"
+  tmp_wrapper="$(mktemp)"
+  sed "s|__BREW_PREFIX__|$brew_prefix|g" "$paseo_monitor_wrapper_src" > "$tmp_wrapper"
+  sudo install -o root -g wheel -m 755 "$tmp_wrapper" "$paseo_monitor_wrapper_dst"
   rm -f "$tmp_wrapper"
 
   if ! "$raw_dst" --version 2>/dev/null | grep "$omp_version" >/dev/null; then
@@ -302,7 +454,9 @@ install_stack() {
 
   # Seatbelt does not check whether an allowed dir exists, so create them.
   mkdir -p "$HOME/.config/herdr" "$HOME/.omp/agent" "$HOME/.cache/nono-tmp/omp" \
-           "$HOME/.local/share/uv" "$HOME/.local/bin" "$HOME/.config/git" "$HOME/.tsk"
+           "$HOME/.local/share/uv" "$HOME/.local/bin" "$HOME/.config/git" "$HOME/.tsk" \
+           "$HOME/.cache/nono-tmp/paseo-omp" "$HOME/.cache/nono-tmp/paseo-ha-monitor-omp" \
+           "$HOME/.local/state/agent-jobs/ha-repair" "$HOME/.local/state/agent-jobs/ha-monitor"
 
   # Copy the public Secure Enclave key and known_hosts for signing with ~/.ssh blocked.
   if [ -f "$HOME/.ssh/id_ecdsa_sk.pub" ]; then
@@ -334,7 +488,7 @@ install_stack() {
   rm -rf "$HOME/.omp/profiles/nwa"
   sudo rm -f /usr/local/bin/nwa-omp /usr/local/etc/nono/nwa-omp.json
 
-  echo "==> Installed: $(/usr/local/bin/omp-unsandboxed --version), wrapped by $wrapper_dst and $local_wrapper_dst"
+  echo "==> Installed: $(/usr/local/bin/omp-unsandboxed --version), wrapped by $wrapper_dst, $local_wrapper_dst, $paseo_wrapper_dst, and $paseo_monitor_wrapper_dst"
 }
 
 case "${1:-all}" in

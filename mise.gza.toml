@@ -69,19 +69,6 @@ restart_when = { run = 's=$( { printf "Authorization: Bearer "; tr -d "[:space:]
 # Model servers are loopback children, not LaunchAgents. Only port 9292 faces the tailnet
 # and requires the API key.
 
-# Load ha-monitor without starting it; an off-schedule start writes a false log line.
-# dev.mise.ha-report combines monitor and repair reports.
-[bootstrap.macos.launchd.agents.ha-monitor]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-monitor"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ hour = 4, minute = 38 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-monitor.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-monitor.out.log"
-run_at_load = false
-kickstart = false
 
 [bootstrap.macos.launchd.agents.ha-report]
 program = "{{ vars.mise_bin }}"
@@ -95,7 +82,7 @@ stderr_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
 run_at_load = false
 kickstart = false
 
-# Start ha-repair after ha-monitor's kill limit so filings reach the board first.
+# Start ha-repair after the Paseo monitor window so filings reach the board first.
 # An empty queue skips before model load; reports use the shared ha-report clock.
 [bootstrap.macos.launchd.agents.ha-repair]
 program = "{{ vars.mise_bin }}"
@@ -160,9 +147,6 @@ run_at_load = false
 kickstart = false
 
 # Create agent state directories before the first run so secrets can be copied without sudo.
-[bootstrap.directories."~/.local/state/agent-jobs/ha-monitor/work"]
-os = "macos"
-
 [bootstrap.directories."~/.local/state/agent-jobs/ha-repair"]
 os = "macos"
 

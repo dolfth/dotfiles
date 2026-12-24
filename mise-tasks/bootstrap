@@ -16,7 +16,7 @@ else
   lc() { launchctl "$@"; }
 fi
 for agent in dev.mise.llama-swap dev.mise.audit \
-             dev.mise.ha-monitor dev.mise.ha-report \
+             dev.mise.ha-report \
              dev.mise.ha-repair \
              dev.mise.ha-update dev.mise.ha-update-report \
              dev.mise.nwa-health dev.mise.nwa-health-report; do

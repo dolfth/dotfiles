@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE tags=["gza"]
 #MISE skip_if="test $(uname) != Darwin"
-# Combine ha-monitor and ha-repair reports into one daily ntfy message.
+# Combine the ha-repair report into the daily ntfy message.
 # Keep state, failure counts, quiet rules, and notes audits in _agent-job.sh.
 #
 #   mise run ha-report
@@ -12,7 +12,7 @@
 set -uo pipefail
 
 ntfy_file="$HOME/.local/state/agent-jobs/ntfy_topic"
-jobs=(ha-monitor ha-repair)
+jobs=(ha-repair)
 
 bodies=() titles=() prios=()
 for job in "${jobs[@]}"; do
@@ -47,7 +47,7 @@ priority="${prios[best_i]}"
 if [ "${#bodies[@]}" -eq 1 ]; then
   title="${titles[best_i]}"
 else
-  title="HA report (monitor + repair)"
+  title="HA report"
 fi
 msg=""
 for b in "${bodies[@]}"; do msg+="$b"$'\n\n'; done

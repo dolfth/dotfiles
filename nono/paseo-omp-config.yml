@@ -1,0 +1,2 @@
+# Paseo creates a new agent for each run. Do not resume another run's session.
+autoResume: false

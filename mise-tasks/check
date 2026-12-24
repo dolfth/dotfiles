@@ -43,8 +43,8 @@ if ! command -v shellcheck >/dev/null 2>&1; then
   rc=1
 else
   # find supplies files to shellcheck; -x follows source= directives.
-  if find mise-tasks -type f -print0 | xargs -0 shellcheck -x nono/omp-wrapper.sh; then
-    echo "   ✅ clean: $(find mise-tasks -type f | wc -l | tr -d ' ') task scripts + wrapper + hooks"
+  if find mise-tasks -type f -print0 | xargs -0 shellcheck -x nono/omp-wrapper.sh nono/paseo-omp-wrapper.sh; then
+    echo "   ✅ clean: $(find mise-tasks -type f | wc -l | tr -d ' ') task scripts + wrappers + hooks"
   else
     rc=1; echo "   ❌ shellcheck findings above" >&2
   fi
@@ -116,7 +116,7 @@ fi
 
 echo "== 5. agent job logs (gza)"
 # Use HOST rather than plist readability to select the host. The sandbox blocks
-# ~/Library/LaunchAgents. ha-monitor, ha-repair, and nwa-health run daily;
+# ~/Library/LaunchAgents. ha-repair and nwa-health run daily;
 # ha-update runs weekly. Their freshness limits are two and eight days.
 h="$(host_id)"
 if [ "$(id -u)" -eq 0 ]; then
@@ -127,11 +127,11 @@ elif [ "$h" != "gza" ]; then
   echo "   ⏭️ not gza (HOST=${h}): skipped"
 else
 seen_rep=""
-for jm in "ha-monitor:2" "ha-repair:2" "ha-update:8" "nwa-health:2"; do
+for jm in "ha-repair:2" "ha-update:8" "nwa-health:2"; do
   jm_name="${jm%%:*}"; jm_max="${jm##*:}"
-  # The two HA loop jobs share one report agent; the others keep their own.
+  # The HA report agent also covers ha-repair; the others keep their own.
   jm_rep="dev.mise.${jm_name}-report"
-  case "$jm_name" in ha-monitor|ha-repair) jm_rep=dev.mise.ha-report ;; esac
+  case "$jm_name" in ha-repair) jm_rep=dev.mise.ha-report ;; esac
   jm_plist="$HOME/Library/LaunchAgents/dev.mise.${jm_name}.plist"
   jm_log="$HOME/Library/Logs/${jm_name}.log"
   # The paired report agent must exit 0: nwa-health died on an unbound

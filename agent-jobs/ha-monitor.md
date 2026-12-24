@@ -87,7 +87,7 @@ Drop resolved problems -- measured or committed. No victory log.
 
 ## Report
 
-Your last message is sent as a phone notification in Markdown. Under 1500
+Your last message is the report in the Paseo agent timeline. Under 1500
 characters, no preamble, no tables or code blocks. Report only new problems;
 known ones live in the notes and are not repeated.
 
@@ -96,3 +96,52 @@ known ones live in the notes and are not repeated.
 - At most 5 bullets, worst first: entity/device, since when, likely cause,
   fix.
 - A material change to a known problem may appear once, marked "(worse)".
+
+## Notes size
+
+Keep `monitor-notes.md` under 6000 characters: it is read at the
+start of every run. Merge and shorten entries. No run log, only the single
+'Last run' line. API mechanics you learned belong in the Environment
+section of the notes, or better, propose them to the user for this task file.
+
+## Clock
+
+The Paseo wrapper stops the session after 90 minutes. Check `date` at the
+start of each sweep step. Have the report ready 10 minutes before the limit.
+
+Keep a draft of the report, in the same final format, in `report-draft.md`.
+Update it after each sweep step. If you are killed, the draft remains in
+`report-draft.md`.
+
+If there is nothing to report, your entire last message is: Nothing to report.
+
+## Filing repairs
+
+Every new reportable problem also goes onto the repair board. Overwrite the
+file `repair-plan.json` whole: a JSON array of at most 10 items, one per new
+problem, nothing else in it:
+
+```json
+[{"title": "ha: <entity or logger> -- <symptom, up to 8 words>",
+  "notes": "<since, evidence, suggested fix>"}]
+```
+
+- The title is the dedup key. A problem that is already on the board reuses
+  the exact title recorded in its notes entry. A recurrence of a closed
+  problem adds "(again YYYY-MM-DD)".
+- Record the exact title you filed inside the notes' Open problems entry.
+- No new problems: do not write the file at all.
+- You cannot run `tsk`: the sandbox denies the board. A Paseo post-turn hook
+  files the plan outside the sandbox and moves the file away. A run with a
+  broken plan file fails.
+
+## API gotchas (verified, do not rediscover)
+
+- WS registries: `config/device_registry/list`, `config/entity_registry/list`,
+  `repairs/list_issues`, `config_entries/get`. `/api/error_log` is gone (404),
+  use `system_log__get_entries`.
+- `trace/list`: `{"domain":"automation","item_id":"<id>"}` (string, one id).
+- `trace/get` adds `run_id`. `result.trace` is a dict of path to list, and
+  timestamps are `{start, finish}`.
+- `/api/` answers 200 before integrations are warm after a restart: a fresh
+  boot with an empty log means wait and re-check, not 'healthy'.
