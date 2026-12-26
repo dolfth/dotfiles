@@ -459,6 +459,7 @@ end
 "~/.config/fish/functions/port.fish" = "fish/functions/port.fish"
 "~/.config/linearmouse/linearmouse.json/initial" = { source = "linearmouse.json", merge = "missing" }
 "~/Library/Application Support/com.pais.handy/settings_store.json" = { source = "handy/settings_store.json" }
+"~/.paseo/config.json/omp-provider" = { source = "paseo/omp-provider.json", merge = true }
 
 [settings]
 # Trust is per machine. This entry travels with the checkout.

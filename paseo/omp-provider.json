@@ -1,0 +1,11 @@
+{
+  "agents": {
+    "providers": {
+      "omp": {
+        "command": [
+          "/usr/local/bin/omp"
+        ]
+      }
+    }
+  }
+}
