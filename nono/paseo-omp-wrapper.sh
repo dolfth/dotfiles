@@ -39,6 +39,7 @@ if ! cd "$ha_repo"; then
   echo "paseo-omp: cannot enter the HA repo $ha_repo" >&2
   exit 1
 fi
+rm -f "$ha_repo/repair-report-draft.md"
 
 # Paseo manages agent titles and creates a fresh session for each run.
 exec __BREW_PREFIX__/bin/nono run \
@@ -47,4 +48,5 @@ exec __BREW_PREFIX__/bin/nono run \
   -- /usr/local/bin/omp-unsandboxed \
   --config "$HOME/.config/mise/nono/paseo-omp-config.yml" \
   --no-title \
+  --max-time=60m \
   "$@"

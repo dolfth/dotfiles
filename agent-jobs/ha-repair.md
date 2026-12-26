@@ -20,6 +20,9 @@ monitor's filings; other open tasks are the user's own entries. Work the
 queue with the same care either way.
 
 - Read the queue: `tsk list -p /Users/dolf/code/homeassistant --open --json`.
+- The `--open` list is the whole queue for this job. If it is `[]`, stop
+  immediately and respond exactly `No tasks.` Do not inspect blocked tasks
+  or call HA.
 - Claim one task before touching it:
   `tsk status T<n> started --no-dispatch`. Work tasks worst-first. Stop
   claiming when the clock section says the remaining time is too small to
@@ -71,9 +74,32 @@ commit is not.
 
 ## Report
 
-Your last message is sent as a phone notification in Markdown. Under 1200
-characters, no preamble, no tables or code blocks.
+Your last message is sent as a phone notification in Markdown by the Paseo
+plugin. Under 1200 characters, no preamble, no tables or code blocks.
 
 - Line 1: counts, e.g. "1 fixed, 2 blocked." or "No tasks."
 - One short line per task, worst first: `T<n> <verdict>: <one line>`.
 - Fixed tasks say what to check; blocked tasks say what you need.
+
+## Clock
+
+The Paseo wrapper stops the session after 60 minutes. Check `date` at the
+start of each task and before every claim. Have the report ready 10 minutes
+before the limit.
+
+Keep a draft of the report, in the same final format, in
+`repair-report-draft.md`. Update it after each task. If you are killed, the
+draft is sent instead. A committed task that never reached review still shows
+in the draft: the board, not the draft, is the record; finish the status next
+run.
+
+If the queue turns out empty anyway (closed between the gate and your start),
+your entire last message is: No tasks.
+
+## API gotchas (verified, do not rediscover)
+
+- Read-only only, like the monitor: GET and `POST /api/template`, plus
+  `POST /api/mcp` read-only tools. No WebSocket here (no venv), no service
+  calls.
+- `/api/` answers 200 before integrations are warm after a restart: wait and
+  re-check before you call something a false `unavailable`.

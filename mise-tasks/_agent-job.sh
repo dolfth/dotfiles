@@ -43,26 +43,6 @@ agent_archive() {
   fi
 }
 
-# Check the HA token file and one API call. curl reads the token from a file
-# descriptor, so it stays out of the environment and argv.
-agent_ha_preflight() {
-  if [ -z "$ha_host" ]; then
-    echo "no HA address at ~/.config/ha/host. Write it once: echo <lan-address> > ~/.config/ha/host. The nwa HA repo .env carries it" \
-      >"$state/skipped"
-    exit 0
-  fi
-  if [ ! -r "$token" ]; then
-    echo "no HA token at $token. Copy it from nwa: scp nwa:Documents/code/homeassistant/.ha_token $token" \
-      >"$state/skipped"
-    exit 0
-  fi
-  if ! curl -fsS -m 60 -H @<(printf 'Authorization: Bearer %s\n' "$(< "$token")") \
-      "$ha_url/api/" >/dev/null 2>"$state/skipped"; then
-    echo "Home Assistant API not reachable at $ha_url" >>"$state/skipped"
-    exit 0
-  fi
-  rm -f "$state/skipped"
-}
 
 agent_run() {
   mkdir -p "$state/runs"

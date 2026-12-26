@@ -69,58 +69,6 @@ restart_when = { run = 's=$( { printf "Authorization: Bearer "; tr -d "[:space:]
 # Model servers are loopback children, not LaunchAgents. Only port 9292 faces the tailnet
 # and requires the API key.
 
-
-[bootstrap.macos.launchd.agents.ha-report]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-report"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ hour = 12, minute = 3 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-report.out.log"
-run_at_load = false
-kickstart = false
-
-# Start ha-repair after the Paseo monitor window so filings reach the board first.
-# An empty queue skips before model load; reports use the shared ha-report clock.
-[bootstrap.macos.launchd.agents.ha-repair]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-repair"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ hour = 6, minute = 33 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-repair.out.log"
-run_at_load = false
-kickstart = false
-
-# ha-update changes HA, so its network allow-list guards writes.
-[bootstrap.macos.launchd.agents.ha-update]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-update"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ weekday = 5, hour = 2, minute = 33 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-update.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-update.out.log"
-run_at_load = false
-kickstart = false
-
-[bootstrap.macos.launchd.agents.ha-update-report]
-program = "{{ vars.mise_bin }}"
-args = ["run", "ha-update", "report"]
-working_directory = "{{ env.HOME }}/.config/mise"
-start_calendar_interval = [{ weekday = 5, hour = 6, minute = 3 }]
-process_type = "Background"
-environment = { "PATH" = "{{ vars.launchd_path }}" }
-stdout_path = "{{ env.HOME }}/Library/Logs/ha-update-report.out.log"
-stderr_path = "{{ env.HOME }}/Library/Logs/ha-update-report.out.log"
-run_at_load = false
-kickstart = false
-
 # Read nwa's synced reports without ssh; no Secure Enclave key is needed in launchd.
 [bootstrap.macos.launchd.agents.nwa-health]
 program = "{{ vars.mise_bin }}"
@@ -147,11 +95,6 @@ run_at_load = false
 kickstart = false
 
 # Create agent state directories before the first run so secrets can be copied without sudo.
-[bootstrap.directories."~/.local/state/agent-jobs/ha-repair"]
-os = "macos"
-
-[bootstrap.directories."~/.local/state/agent-jobs/ha-update"]
-os = "macos"
 
 [bootstrap.directories."~/.local/state/agent-jobs/nwa-health"]
 os = "macos"

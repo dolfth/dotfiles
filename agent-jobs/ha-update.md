@@ -55,8 +55,8 @@ Start no install in the last 30 minutes before you are killed.
 
 ## Report
 
-Your last message is sent as a phone notification in Markdown. Keep it under
-1500 characters and add no preamble.
+Your last message is sent as a phone notification in Markdown by the Paseo
+plugin. Keep it under 1500 characters and add no preamble.
 
 - Line 1: the verdict, e.g. "All 6 updates installed." or "Stopped after
   Core failed."
@@ -64,3 +64,19 @@ Your last message is sent as a phone notification in Markdown. Keep it under
   skipped (reason), failed (what happened), not reached.
 - If any action is needed, end with one line saying what it is.
 - If nothing was pending, your entire last message is: No updates needed.
+
+## Clock
+
+The Paseo wrapper stops the session after 90 minutes. Check `date` at the
+start of each install. Have the report ready 10 minutes before the limit.
+
+Keep a draft of the report, in the same final format, in
+`update-report-draft.md`. Update it after each install. If you are killed,
+the draft is sent instead. Install one update at a time so the draft names
+exactly where the work stopped.
+
+## API gotcha (verified, do not rediscover)
+
+- `/api/` answers 200 before integrations are warm after a restart: one extra
+  minute between "API back" and the state comparison prevents a false
+  "unavailable -> stop".
