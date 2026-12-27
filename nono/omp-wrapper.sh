@@ -30,6 +30,12 @@ if [ -r "$HOME/.config/git/sign.pub" ]; then
   export "GIT_CONFIG_VALUE_$(( GIT_CONFIG_COUNT - 1 ))"="$HOME/.config/git/sign.pub"
 fi
 
+# Paseo probes providers from $HOME. Granting $HOME would overlap nono's state root.
+if [ "$PWD" = "$HOME" ]; then
+  exec __BREW_PREFIX__/bin/nono wrap \
+    --profile /usr/local/etc/nono/omp.json \
+    -- /usr/local/bin/omp-unsandboxed "$@"
+fi
 # Use a full profile path; names can resolve to untrusted profiles.
 exec __BREW_PREFIX__/bin/nono wrap --allow-cwd \
   --profile /usr/local/etc/nono/omp.json \
