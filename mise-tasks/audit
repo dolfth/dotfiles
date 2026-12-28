@@ -15,7 +15,7 @@ outdated=$(mise outdated --json 2>/dev/null) || outdated=""
 outdated_count=$(printf '%s' "$outdated" | jq 'length' 2>/dev/null) || outdated_count=""
 
 # mise audit exits 1 and prints advisories when one matches.
-audit_out=$(mise audit 2>&1)
+audit_out=$(mise audit --inactive 2>&1)
 audit_rc=$?
 
 ts=$(date '+%Y-%m-%d %H:%M')

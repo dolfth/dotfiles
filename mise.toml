@@ -1,5 +1,5 @@
 # Raise min_version only after every host is upgraded.
-min_version = "2026.12.15"
+min_version = "2026.12.20"
 
 [env]
 # zsh -c reads this file through zshenv.
