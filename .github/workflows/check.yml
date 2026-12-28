@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   config:
-    # Test each host module with MISE_ENV. Install mise at min_version.
+    # Test each host module with MISE_ENV. Install a candidate Mise before raising the floor.
     strategy:
       fail-fast: false
       matrix:
@@ -23,9 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install mise at the floor
+      - name: Install Mise 2026.12.20
         run: |
-          floor=$(sed -nE 's/^min_version = "([^"]*)"/\1/p' mise.toml | head -1)
+          floor=2026.12.20
           test -n "$floor" || { echo "no min_version in mise.toml" >&2; exit 1; }
           curl -fsSL https://mise.jdx.dev/install.sh | MISE_VERSION="v$floor" sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
