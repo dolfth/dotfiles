@@ -34,10 +34,10 @@ mnemopi:
 providers:
   cacheWarming: "off"
 modelRoles:
-  default: splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+  default: splash/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
   tiny: local/lfm2.5-230m
-  memory: splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
-  judge: splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+  memory: splash/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+  judge: splash/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
 title:
   generator: tiny
 update:
@@ -47,9 +47,9 @@ startup:
 retry:
   fallbackChains:
     default:
-      - splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+      - splash/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
       - splash/unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL
       # Direct-to-engine path; carries sessions while llama-swap is down.
-      - splash-backup/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+      - splash-backup/unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL
 dev:
   autoqaConsent: granted

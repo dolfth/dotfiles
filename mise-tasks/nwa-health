@@ -39,8 +39,8 @@ nwa_host="nwa.${tailnet}"
 tailscale_cmd=(tailscale)
 command -v tailscale >/dev/null 2>&1 ||
   tailscale_cmd=(/Applications/Tailscale.app/Contents/MacOS/Tailscale)
-# Pin Flash-Next; another client can unload it before the next request.
-model="splash/unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"
+# Pin Mistral 5 Nano; another client can unload it before the next request.
+model="splash/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
 timeout_min=60
 notes_limit=6000
 quiet_answer="Nothing to report."

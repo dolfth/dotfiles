@@ -102,13 +102,9 @@ Check the pull with `mise bootstrap pull status`. The daemon runs hooks and task
 | Model | Engine | Loopback port |
 |---|---|---:|
 | Muse Glimmer 1.5 30B | splash | 8000 |
-| Qwen3.8 Flash-Next | splash | 8100 |
 | Mistral 5 Nano Preview | splash | 8200 |
-| Mistral 5 Nano (oMLX) | oMLX | 8300 |
 
 All model servers bind to loopback. Only `llama-swap` faces the tailnet.
-
-oMLX is a pool backend on port 8300. It has no separate LaunchAgent. Do not start it manually beside another engine.
 
 The wired-memory limit in `mise.gza.toml` makes the pool single-tenant. Two resident models can crash each other's Metal clients.
 

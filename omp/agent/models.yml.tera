@@ -5,7 +5,7 @@
 # Normal path: llama-swap on port 9292 serves one model at a time.
 # apiKey is rendered from llama_swap_key, not an environment variable.
 #
-# Backup path: splash-backup uses port 8100 directly when the door is down.
+# Backup path: splash-backup uses the Glimmer engine on port 8000 directly when the door is down.
 ---
 providers:
   splash:
@@ -36,43 +36,17 @@ providers:
         cacheWrite: 0
         input: 0
         output: 0
-      id: unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+      id: mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
       input:
       - text
       - image
       maxTokens: 32768
-      name: Qwen3.8 Flash-Next (Splash)
-      reasoning: true
-    - contextWindow: 262144
-      cost:
-        cacheRead: 0
-        cacheWrite: 0
-        input: 0
-        output: 0
-      id: unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL
-      input:
-      - text
-      - image
-      maxTokens: 32768
-      name: Mistral 5 Nano (Splash PR #1312)
-      reasoning: true
-    - contextWindow: 262144
-      cost:
-        cacheRead: 0
-        cacheWrite: 0
-        input: 0
-        output: 0
-      id: Mistral-5-Nano-oQ4e
-      input:
-      - text
-      - image
-      maxTokens: 32768
-      name: Mistral 5 Nano MLX (oMLX)
+      name: Mistral 5 Nano (Splash 1.9.3)
       reasoning: true
   splash-backup:
     auth: none
     api: openai-completions
-    baseUrl: http://{{ vars.omp_base }}:8100/v1
+    baseUrl: http://{{ vars.omp_base }}:8000/v1
     compat:
       streamFirstEventTimeoutMs: 0
       streamIdleTimeoutMs: 600000
@@ -84,10 +58,10 @@ providers:
         cacheWrite: 0
         input: 0
         output: 0
-      id: unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL
+      id: unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL
       input:
       - text
       - image
       maxTokens: 32768
-      name: Qwen3.8 Flash-Next (direct backup)
+      name: Muse Glimmer 1.5 30B (direct backup)
       reasoning: true

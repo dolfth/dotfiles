@@ -26,16 +26,8 @@ KIND = "desktop"
 "brew:incoai/tap/splash" = "latest"
 # Pin llama-swap. Re-read the auth docs before upgrading.
 "brew:mostlygeek/llama-swap/llama-swap" = "285"
-# oMLX serves MLX pool models. Custom kernels require full Xcode.
-"brew:jundot/omlx/omlx" = "latest"
 "brew:herdr" = "latest"
 "brew:nono" = "latest"
-
-# Install the omlx tap once with brew; mise cannot install its DSL.
-#   brew tap jundot/omlx https://github.com/jundot/omlx &&
-#   brew install jundot/omlx/omlx
-[bootstrap.brew.taps]
-"jundot/omlx" = "https://github.com/jundot/omlx.git"
 
 # Supply the key through LLAMA_SWAP_KEY or an attended secrets run.
 # The key file is the single source. Missing values stop before mise writes.
